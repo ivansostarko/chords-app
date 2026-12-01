@@ -1,0 +1,221 @@
+{
+  "routes": [
+    {
+      "routePath": "/api/admin/categories/:id",
+      "mountPath": "/api/admin/categories",
+      "method": "DELETE",
+      "module": [
+        "api/admin/categories/[id].ts:onRequestDelete"
+      ]
+    },
+    {
+      "routePath": "/api/admin/categories/:id",
+      "mountPath": "/api/admin/categories",
+      "method": "PUT",
+      "module": [
+        "api/admin/categories/[id].ts:onRequestPut"
+      ]
+    },
+    {
+      "routePath": "/api/admin/posts/:id",
+      "mountPath": "/api/admin/posts",
+      "method": "DELETE",
+      "module": [
+        "api/admin/posts/[id].ts:onRequestDelete"
+      ]
+    },
+    {
+      "routePath": "/api/admin/posts/:id",
+      "mountPath": "/api/admin/posts",
+      "method": "GET",
+      "module": [
+        "api/admin/posts/[id].ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/admin/posts/:id",
+      "mountPath": "/api/admin/posts",
+      "method": "PUT",
+      "module": [
+        "api/admin/posts/[id].ts:onRequestPut"
+      ]
+    },
+    {
+      "routePath": "/api/admin/categories",
+      "mountPath": "/api/admin/categories",
+      "method": "GET",
+      "module": [
+        "api/admin/categories/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/admin/categories",
+      "mountPath": "/api/admin/categories",
+      "method": "POST",
+      "module": [
+        "api/admin/categories/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/admin/posts",
+      "mountPath": "/api/admin/posts",
+      "method": "GET",
+      "module": [
+        "api/admin/posts/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/admin/posts",
+      "mountPath": "/api/admin/posts",
+      "method": "POST",
+      "module": [
+        "api/admin/posts/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/admin/stats",
+      "mountPath": "/api/admin",
+      "method": "GET",
+      "module": [
+        "api/admin/stats.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/auth/login",
+      "mountPath": "/api/auth",
+      "method": "POST",
+      "module": [
+        "api/auth/login.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/auth/logout",
+      "mountPath": "/api/auth",
+      "method": "POST",
+      "module": [
+        "api/auth/logout.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/auth/me",
+      "mountPath": "/api/auth",
+      "method": "GET",
+      "module": [
+        "api/auth/me.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/categories/:slug",
+      "mountPath": "/api/categories",
+      "method": "GET",
+      "module": [
+        "api/categories/[slug].ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/posts/:slug",
+      "mountPath": "/api/posts",
+      "method": "GET",
+      "module": [
+        "api/posts/[slug].ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/views/:slug",
+      "mountPath": "/api/views",
+      "method": "POST",
+      "module": [
+        "api/views/[slug].ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/artists",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/artists.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/categories",
+      "mountPath": "/api/categories",
+      "method": "GET",
+      "module": [
+        "api/categories/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/posts",
+      "mountPath": "/api/posts",
+      "method": "GET",
+      "module": [
+        "api/posts/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/site",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/site.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/tags",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/tags.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/song/:slug",
+      "mountPath": "/song",
+      "method": "GET",
+      "module": [
+        "song/[slug].ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/robots.txt",
+      "mountPath": "/",
+      "method": "GET",
+      "module": [
+        "robots.txt.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/rss.xml",
+      "mountPath": "/",
+      "method": "GET",
+      "module": [
+        "rss.xml.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/sitemap.xml",
+      "mountPath": "/",
+      "method": "GET",
+      "module": [
+        "sitemap.xml.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api",
+      "mountPath": "/api",
+      "method": "",
+      "middleware": [
+        "api/_middleware.ts:onRequest"
+      ]
+    },
+    {
+      "routePath": "/",
+      "mountPath": "/",
+      "method": "",
+      "middleware": [
+        "_middleware.ts:onRequest"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}

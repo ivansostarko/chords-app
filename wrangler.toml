@@ -14,5 +14,5 @@ SITE_URL = "https://chords.sostarko.me"
 binding = "DB"
 database_name = "chords-db"
 # Replace with the id printed by `npx wrangler d1 create chords-db`
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "0642b3a5-7246-431a-ba95-936609718610"
 migrations_dir = "migrations"
