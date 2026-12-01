@@ -17,12 +17,12 @@
     "db:seed:local": "wrangler d1 execute chords-db --local --file=seed/seed.sql",
     "db:seed:remote": "wrangler d1 execute chords-db --remote --file=seed/seed.sql",
     "hash-password": "node scripts/hash-password.mjs",
-    "deploy": "npm run build && wrangler pages deploy",
+    "deploy": "npm run build && wrangler pages deploy dist",
     "dev:api": "wrangler pages dev --port 8788",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test"
   },
-  "author": "Ivan Šoštarko",
+  "author": "Ivan Sostarko",
   "license": "GPL-2.0-only",
   "dependencies": {
     "@coderline/alphatab": "^1.9.0",
@@ -38,7 +38,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.170.0"
+    "wrangler": "^3.107.3"
   },
   "private": true,
   "type": "module",
@@ -48,7 +48,7 @@
   },
   "homepage": "https://chords.sostarko.me",
   "engines": {
-    "node": ">=20"
+    "node": ">=22 <25"
   },
   "keywords": [
     "guitar",
