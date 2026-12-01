@@ -16,3 +16,11 @@ database_name = "chords-db"
 # Replace with the id printed by `npx wrangler d1 create chords-db`
 database_id = "0642b3a5-7246-431a-ba95-936609718610"
 migrations_dir = "migrations"
+
+[vars]
+ADMIN_USERNAME = "ivan"
+NODE_VERSION = "22"
+SESSION_SECRET = "yes"
+SESSION_TTL_HOURS = "168"
+SITE_NAME = "Chords"
+SITE_URL = "https://chords.sostarko.me"
