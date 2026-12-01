@@ -16,15 +16,3 @@ database_name = "chords-db"
 # Replace with the id printed by `npx wrangler d1 create chords-db`
 database_id = "0642b3a5-7246-431a-ba95-936609718610"
 migrations_dir = "migrations"
-
-
-[observability.logs]
-enabled = true
-head_sampling_rate = 1
-invocation_logs = true
-persist = true
-
-[observability.traces]
-enabled = false
-head_sampling_rate = 1
-persist = true
