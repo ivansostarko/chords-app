@@ -1,0 +1,62 @@
+{
+  "name": "chords-app",
+  "version": "1.0.0",
+  "description": "Self-hosted guitar chords & tabs site on Cloudflare Pages + D1",
+  "scripts": {
+    "vendor": "node scripts/copy-vendor.mjs",
+    "predev": "npm run vendor",
+    "prebuild": "npm run vendor",
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p functions/tsconfig.json && vite build",
+    "preview": "wrangler pages dev",
+    "dev:full": "npm run build && wrangler pages dev",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p functions/tsconfig.json",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply chords-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply chords-db --remote",
+    "db:seed:local": "wrangler d1 execute chords-db --local --file=seed/seed.sql",
+    "db:seed:remote": "wrangler d1 execute chords-db --remote --file=seed/seed.sql",
+    "hash-password": "node scripts/hash-password.mjs",
+    "deploy": "npm run build && wrangler pages deploy",
+    "dev:api": "wrangler pages dev --port 8788",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm test"
+  },
+  "author": "Ivan Šoštarko",
+  "license": "GPL-2.0-only",
+  "dependencies": {
+    "@coderline/alphatab": "^1.9.0",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@tombatossals/chords-db": "^0.5.1",
+    "chordsheetjs": "^18.0.0",
+    "svguitar": "^2.11.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.170.0"
+  },
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ivansostarko/chords-app.git"
+  },
+  "homepage": "https://chords.sostarko.me",
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "guitar",
+    "chords",
+    "tabs",
+    "chordpro",
+    "alphatab",
+    "cloudflare-pages",
+    "d1"
+  ]
+}

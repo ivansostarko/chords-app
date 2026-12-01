@@ -1,0 +1,308 @@
+import { ChordProFormatter, ChordsOverWordsParser, UltimateGuitarParser } from 'chordsheetjs';
+import type { Category, ContentFormat, Post, PostInput } from '../../../shared/types';
+import { slugify } from '../../../shared/slug';
+import { api, ApiError } from '../../api';
+import { mountSheet, type MountedSheet } from '../../render/mount';
+import { splitSegments } from '../../render/segments';
+import { navigate, type View } from '../../router';
+import { site } from '../../state';
+import { setTitle } from '../../ui/components';
+import { $, $$, debounce, html, setHTML } from '../../ui/dom';
+import { icon } from '../../ui/icons';
+import { confirmDialog, toast } from '../../ui/toast';
+import { adminLayout, handleAdminError, requireAuth } from './shell';
+
+const KEYS = ['', 'C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B',
+  'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
+const TUNINGS = ['Standard (E A D G B E)', 'Drop D (D A D G B E)', 'Half step down (Eb Ab Db Gb Bb Eb)',
+  'Full step down (D G C F A D)', 'Open G (D G D G B D)', 'Open D (D A D F# A D)', 'DADGAD (D A D G A D)'];
+
+const SNIPPETS: Record<string, { label: string; text: string; cursor?: number }> = {
+  verse: { label: 'Verse', text: '{start_of_verse: Verse 1}\n\n{end_of_verse}\n', cursor: 26 },
+  chorus: { label: 'Chorus', text: '{start_of_chorus}\n\n{end_of_chorus}\n', cursor: 18 },
+  bridge: { label: 'Bridge', text: '{start_of_bridge: Bridge}\n\n{end_of_bridge}\n', cursor: 26 },
+  chord: { label: '[Chord]', text: '[]', cursor: 1 },
+  comment: { label: 'Comment', text: '{comment: }', cursor: 10 },
+  tab: {
+    label: 'ASCII tab',
+    text: '{start_of_tab: Riff}\ne|-----------------|\nB|-----------------|\nG|-----------------|\nD|-----------------|\nA|-----------------|\nE|-----------------|\n{end_of_tab}\n',
+  },
+  alphatex: {
+    label: 'alphaTex tab',
+    text: '{start_of_alphatex: Riff}\n\\title "Riff"\n\\tempo 100\n.\n\\track "Guitar"\n\\staff {score tabs}\n\\tuning (E4 B3 G3 D3 A2 E2)\n:8 0.6 2.6 3.6 0.5 2.5 3.5 0.4 2.4 | :4 (0.3 2.2) r :2 3.2 |\n{end_of_alphatex}\n',
+  },
+};
+
+const HELP = html`
+  <details class="help">
+    <summary>${icon('keyboard', 15)} Format cheat-sheet</summary>
+    <div class="help-body">
+      <p><b>ChordPro</b> — chords in brackets before the syllable: <code>[G]Hello [D/F#]world</code></p>
+      <p>Sections: <code>{start_of_verse: Verse 1}</code> … <code>{end_of_verse}</code>, also <code>chorus</code>, <code>bridge</code>. Comment: <code>{comment: Repeat x2}</code></p>
+      <p><b>Chords over words</b> — paste lines of chords above lyrics; switch format and use <i>Convert → ChordPro</i>.</p>
+      <p><b>ASCII tab</b> — <code>{start_of_tab: Label}</code> … <code>{end_of_tab}</code> (rendered monospace, not transposed).</p>
+      <p><b>Notation / tab</b> — <code>{start_of_alphatex: Label}</code> … <code>{end_of_alphatex}</code> with <a href="https://alphatab.net/docs/alphatex/introduction" target="_blank" rel="noopener">alphaTex</a>. Notes are <code>fret.string</code>, <code>:8</code> sets duration, <code>(0.3 2.2)</code> is a chord, <code>r</code> a rest, <code>|</code> a bar line.</p>
+      <p>Shortcuts: <kbd>Ctrl/⌘ S</kbd> save · <kbd>Ctrl/⌘ Enter</kbd> save &amp; view</p>
+    </div>
+  </details>`;
+
+function editorForm(p: Partial<Post>, cats: Category[]) {
+  const opt = (v: string, cur: string | undefined, label = v) => html`<option value="${v}" ${v === (cur ?? '') ? 'selected' : ''}>${label}</option>`;
+  return html`
+    <form class="editor" id="editor" novalidate>
+      <div class="editor-bar">
+        <a href="/admin/posts" class="icon-btn" aria-label="Back to songs">←</a>
+        <div class="grow editor-title">
+          <strong>${p.id ? 'Edit song' : 'New song'}</strong>
+          <span class="status status--${p.status ?? 'draft'}" id="status-pill">${p.status ?? 'draft'}</span>
+          <span class="dirty muted small" id="dirty" hidden>● unsaved</span>
+        </div>
+        <div class="seg-toggle show-sm" role="tablist">
+          <button type="button" class="is-on" data-pane="edit">Edit</button>
+          <button type="button" data-pane="preview">Preview</button>
+        </div>
+        ${p.id ? html`<button type="button" class="icon-btn danger hide-sm" data-act="delete" title="Delete" aria-label="Delete">${icon('trash', 16)}</button>` : ''}
+        ${p.id && p.status === 'published' ? html`<a class="btn btn-ghost hide-sm" href="/song/${p.slug}" target="_blank" rel="noopener">${icon('external', 15)} View</a>` : ''}
+        <button type="submit" class="btn" data-status="draft">${icon('save', 15)} <span class="hide-sm">Save </span>draft</button>
+        <button type="submit" class="btn btn-primary" data-status="published">${p.status === 'published' ? 'Update' : 'Publish'}</button>
+      </div>
+
+      <div class="editor-grid" data-pane-active="edit">
+        <section class="editor-pane pane-edit">
+          <div class="field-grid">
+            <label class="field span-2"><span>Title *</span><input name="title" value="${p.title ?? ''}" required maxlength="160" /><em class="field-error" data-for="title"></em></label>
+            <label class="field"><span>Artist</span><input name="artist" value="${p.artist ?? ''}" maxlength="120" list="artist-list" /><datalist id="artist-list"></datalist></label>
+            <label class="field"><span>Category</span>
+              <select name="category_id"><option value="">— None —</option>${cats.map((c) => opt(String(c.id), p.category_id ? String(p.category_id) : '', c.name))}</select>
+              <em class="field-error" data-for="category_id"></em></label>
+          </div>
+
+          <div class="content-head">
+            <div class="snippets" role="toolbar" aria-label="Insert">
+              ${Object.entries(SNIPPETS).map(([k, s]) => html`<button type="button" class="chip-btn" data-snippet="${k}">${s.label}</button>`)}
+            </div>
+            <label class="format-select">Format
+              <select name="content_format">
+                ${opt('chordpro', p.content_format, 'ChordPro')}
+                ${opt('chords_over_words', p.content_format, 'Chords over words')}
+                ${opt('ultimate_guitar', p.content_format, 'Ultimate Guitar')}
+              </select>
+            </label>
+            <button type="button" class="chip-btn" data-act="convert" ${p.content_format && p.content_format !== 'chordpro' ? '' : 'hidden'}>Convert → ChordPro</button>
+          </div>
+          <textarea name="content" class="content-input" spellcheck="false" placeholder="{start_of_verse}
+[G]Write your [C]lyrics with [D]chords here
+{end_of_verse}">${p.content ?? ''}</textarea>
+          <em class="field-error" data-for="content"></em>
+          ${HELP}
+
+          <details class="meta-box" open>
+            <summary>Song details</summary>
+            <div class="field-grid">
+              <label class="field"><span>Key</span><select name="song_key">${KEYS.map((k) => opt(k, p.song_key, k || '—'))}</select></label>
+              <label class="field"><span>Capo</span><select name="capo">${Array.from({ length: 13 }, (_, i) => opt(String(i), String(p.capo ?? 0), i ? `Fret ${i}` : 'No capo'))}</select></label>
+              <label class="field"><span>Tuning</span><input name="tuning" value="${p.tuning ?? TUNINGS[0]}" list="tuning-list" maxlength="80" /><datalist id="tuning-list">${TUNINGS.map((t) => html`<option value="${t}"></option>`)}</datalist></label>
+              <label class="field"><span>Tempo (bpm)</span><input name="tempo" type="number" min="20" max="400" value="${p.tempo ?? ''}" /><em class="field-error" data-for="tempo"></em></label>
+              <label class="field"><span>Difficulty</span><select name="difficulty">${opt('beginner', p.difficulty, 'Beginner')}${opt('intermediate', p.difficulty, 'Intermediate')}${opt('advanced', p.difficulty, 'Advanced')}</select></label>
+              <label class="field"><span>Slug</span><input name="slug" value="${p.slug ?? ''}" maxlength="80" placeholder="auto" /><small class="muted">/song/<b id="slug-preview">${p.slug ?? ''}</b></small><em class="field-error" data-for="slug"></em></label>
+              <label class="field span-2"><span>Tags <small class="muted">comma separated</small></span><input name="tags" value="${(p.tags ?? []).join(', ')}" placeholder="rock, acoustic, 90s" /></label>
+              <label class="field span-2"><span>Video URL <small class="muted">YouTube or Vimeo</small></span><input name="video_url" type="url" value="${p.video_url ?? ''}" placeholder="https://www.youtube.com/watch?v=…" /><em class="field-error" data-for="video_url"></em></label>
+              <label class="field span-2"><span>Notes <small class="muted">strumming pattern, tips…</small></span><textarea name="notes" rows="3" maxlength="5000">${p.notes ?? ''}</textarea></label>
+              <label class="check span-2"><input type="checkbox" name="featured" ${p.featured ? 'checked' : ''} /> Feature on the home page</label>
+            </div>
+          </details>
+        </section>
+
+        <section class="editor-pane pane-preview" aria-label="Preview">
+          <div class="preview-head"><span class="muted small">Live preview</span><span class="preview-errors" id="preview-errors"></span></div>
+          <div class="preview-doc">
+            <h1 class="song-h1" id="pv-title"></h1>
+            <p class="song-by" id="pv-artist"></p>
+            <div class="sheet" id="preview" style="--sheet-size:15px"></div>
+          </div>
+        </section>
+      </div>
+    </form>`;
+}
+
+export function editorView(): View {
+  let preview: MountedSheet | null = null;
+  let initial = '';
+  let current = () => '';
+  let saving = false;
+  const cleanups: (() => void)[] = [];
+
+  return {
+    canLeave() {
+      if (saving || current() === initial) return true;
+      return window.confirm('You have unsaved changes. Leave anyway?');
+    },
+    destroy() {
+      preview?.destroy();
+      cleanups.forEach((c) => c());
+    },
+    async render(outlet, ctx) {
+      if (!(await requireAuth())) return;
+      const id = ctx.params.id && ctx.params.id !== 'new' ? Number(ctx.params.id) : null;
+      const main = adminLayout(outlet, '/admin/posts', html`<div class="admin-loading">Loading…</div>`);
+      const [cats, post, artists] = await Promise.all([
+        api.admin.categories(),
+        id ? api.admin.post(id) : Promise.resolve<Partial<Post>>({ status: 'draft', content_format: 'chordpro', capo: 0 }),
+        api.artists().catch(() => []),
+      ]).catch(handleAdminError);
+      setTitle(id ? `Edit: ${post.title}` : 'New song', site.name);
+      main.classList.add('admin-main--editor');
+      setHTML(main, editorForm(post, cats));
+
+      const form = $('#editor', main) as HTMLFormElement;
+      const f = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+      const content = f('content') as unknown as HTMLTextAreaElement;
+      $('#artist-list', main)!.innerHTML = artists.map((a) => `<option value="${a.artist.replace(/"/g, '&quot;')}">`).join('');
+
+      const collect = (status?: string): PostInput => {
+        const fd = new FormData(form);
+        const s = (k: string) => String(fd.get(k) ?? '');
+        return {
+          title: s('title'),
+          artist: s('artist'),
+          slug: s('slug'),
+          category_id: s('category_id') ? Number(s('category_id')) : null,
+          content: s('content'),
+          content_format: s('content_format') as ContentFormat,
+          song_key: s('song_key'),
+          capo: Number(s('capo')),
+          tuning: s('tuning'),
+          tempo: s('tempo') ? Number(s('tempo')) : null,
+          difficulty: s('difficulty') as PostInput['difficulty'],
+          video_url: s('video_url'),
+          notes: s('notes'),
+          tags: s('tags'),
+          featured: fd.get('featured') === 'on',
+          status: (status ?? post.status ?? 'draft') as PostInput['status'],
+        };
+      };
+      current = () => JSON.stringify({ ...collect(), status: undefined });
+      initial = current();
+
+      // ── Live preview ──────────────────────────────────────────────────
+      const paint = () => {
+        const data = collect();
+        $('#pv-title', main)!.textContent = data.title || 'Untitled';
+        $('#pv-artist', main)!.textContent = data.artist ?? '';
+        preview?.destroy();
+        preview = mountSheet($('#preview', main)!, data.content ?? '', data.content_format ?? 'chordpro', { player: false });
+        $('#preview-errors', main)!.textContent = preview.errors.length ? `⚠ ${preview.errors.length} parse error(s)` : '';
+        const slugPreview = slugify(data.slug || `${data.title}${data.artist ? ` ${data.artist}` : ''}`);
+        $('#slug-preview', main)!.textContent = slugPreview;
+        $('#dirty', main)!.hidden = current() === initial;
+        ($('[data-act="convert"]', main) as HTMLElement).hidden = data.content_format === 'chordpro';
+      };
+      const paintSoon = debounce(paint, 350);
+      form.addEventListener('input', paintSoon);
+      form.addEventListener('change', paintSoon);
+      paint();
+
+      // ── Snippets & tools ──────────────────────────────────────────────
+      const insert = (text: string, cursor?: number) => {
+        const { selectionStart: a, selectionEnd: b, value } = content;
+        let t = text;
+        // Wrap selection with chord brackets: select "G" and click [Chord] → "[G]"
+        if (text === '[]' && a !== b) t = `[${value.slice(a, b)}]`;
+        content.setRangeText(t, a, b, 'end');
+        if (cursor !== undefined && !(text === '[]' && a !== b)) content.selectionStart = content.selectionEnd = a + cursor;
+        content.focus();
+        paintSoon();
+      };
+      main.addEventListener('click', async (e) => {
+        const t = e.target as Element;
+        const snip = t.closest<HTMLElement>('[data-snippet]');
+        if (snip) {
+          const s = SNIPPETS[snip.dataset.snippet!]!;
+          insert(s.text, s.cursor);
+          return;
+        }
+        const pane = t.closest<HTMLElement>('[data-pane]');
+        if (pane) {
+          $$('[data-pane]', main).forEach((b) => b.classList.toggle('is-on', b === pane));
+          $('.editor-grid', main)!.dataset.paneActive = pane.dataset.pane!;
+          if (pane.dataset.pane === 'preview') paint();
+          return;
+        }
+        if (t.closest('[data-act="convert"]')) {
+          const fmt = f('content_format').value as ContentFormat;
+          const parser = fmt === 'ultimate_guitar' ? new UltimateGuitarParser() : new ChordsOverWordsParser();
+          const out = splitSegments(content.value).map((seg) => {
+            if (seg.type === 'text') return new ChordProFormatter().format(parser.parse(seg.source)).trim();
+            const tag = seg.type === 'tab' ? 'tab' : 'alphatex';
+            return `{start_of_${tag}${seg.label ? `: ${seg.label}` : ''}}\n${seg.source}\n{end_of_${tag}}`;
+          });
+          content.value = out.join('\n\n') + '\n';
+          f('content_format').value = 'chordpro';
+          paint();
+          toast('Converted to ChordPro', 'ok');
+          return;
+        }
+        if (t.closest('[data-act="delete"]') && id) {
+          const ok = await confirmDialog({ title: 'Delete song?', message: `“${post.title}” will be permanently deleted.`, confirm: 'Delete', danger: true });
+          if (!ok) return;
+          await api.admin.deletePost(id);
+          saving = true;
+          toast('Song deleted', 'ok');
+          navigate('/admin/posts', true);
+        }
+      });
+
+      // ── Save ──────────────────────────────────────────────────────────
+      const save = async (status: string, thenView = false) => {
+        $$('.field-error', main).forEach((el) => (el.textContent = ''));
+        const data = collect(status);
+        if (!data.title.trim()) {
+          $('[data-for="title"]', main)!.textContent = 'Title is required';
+          f('title').focus();
+          return;
+        }
+        const buttons = $$('button[type="submit"]', main) as HTMLButtonElement[];
+        buttons.forEach((b) => (b.disabled = true));
+        try {
+          saving = true;
+          const saved = id ? await api.admin.updatePost(id, data) : await api.admin.createPost(data);
+          initial = current();
+          toast(status === 'published' ? 'Published' : 'Draft saved', 'ok');
+          if (thenView && saved.status === 'published') navigate(`/song/${saved.slug}`);
+          else navigate(`/admin/posts/${saved.id}`, true);
+        } catch (err) {
+          saving = false;
+          if (err instanceof ApiError && err.details) {
+            for (const [k, v] of Object.entries(err.details)) {
+              const el = $(`[data-for="${k}"]`, main);
+              if (el) el.textContent = v;
+            }
+            const meta = $('.meta-box', main) as HTMLDetailsElement;
+            if (Object.keys(err.details).some((k) => !['title', 'category_id', 'content'].includes(k))) meta.open = true;
+          }
+          if (err instanceof ApiError && err.status === 401) handleAdminError(err);
+          toast(err instanceof Error ? err.message : 'Save failed', 'error');
+        } finally {
+          buttons.forEach((b) => (b.disabled = false));
+        }
+      };
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const status = ((e as SubmitEvent).submitter as HTMLButtonElement | null)?.dataset.status ?? post.status ?? 'draft';
+        void save(status);
+      });
+      const onKey = (e: KeyboardEvent) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          void save(post.status ?? 'draft');
+        } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          void save('published', true);
+        }
+      };
+      document.addEventListener('keydown', onKey);
+      cleanups.push(() => document.removeEventListener('keydown', onKey));
+      if (!id) f('title').focus();
+    },
+  };
+}

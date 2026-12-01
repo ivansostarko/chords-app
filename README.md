@@ -1,1 +1,263 @@
-# chords-app
+<div align="center">
+
+# 🎸 Chords
+
+**A fast, self-hosted songbook for guitar chords, lyrics and tabs.**
+Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
+
+[Live site](https://chords.sostarko.me) · [Content format](docs/CONTENT_FORMAT.md) · [Report a bug](https://github.com/ivansostarko/chords-app/issues)
+
+[![CI](https://github.com/ivansostarko/chords-app/actions/workflows/ci.yml/badge.svg)](https://github.com/ivansostarko/chords-app/actions/workflows/ci.yml)
+![License: GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-blue)
+![Cloudflare Pages](https://img.shields.io/badge/hosted%20on-Cloudflare%20Pages-f38020)
+
+</div>
+
+---
+
+## Features
+
+**For readers**
+- 🎼 **Chords over lyrics** rendered by [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) — ChordPro, "chords over words" and Ultimate-Guitar formats
+- 🔁 **Key-aware transposition** (G +3 → Bb, not A#), remembered per song
+- 🖐 **Chord diagrams** for every chord in the song ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
+- 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
+- 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
+- ⌨️ Keyboard shortcuts: `[` `]` transpose · `-` `=` size · `s` scroll · `d` diagrams · `c` columns · `/` search
+- 🌗 Dark ("stage") and light ("paper") themes, fully responsive, accessible
+- 🔎 Search across titles, artists, tags and lyrics · categories · tags · artist index
+- 📈 SEO: server-rendered meta/OG tags & JSON-LD per song, `sitemap.xml`, `rss.xml`, `robots.txt`
+
+**For you (admin)**
+- 🔐 Password login (PBKDF2 hash in env vars, signed HttpOnly cookie, rate-limited)
+- ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
+- 🗂 Category management (colours, ordering) · drafts & publishing · featured songs · view counts
+
+## Why these libraries?
+
+| Need | Choice | Why |
+|---|---|---|
+| Chord sheets | **ChordSheetJS** (as requested) | Industry-standard ChordPro parser, multiple input formats. Transposition is done by our own key-aware transposer (`src/render/transpose.ts`) because the library's built-in one produces spellings like `A#` / `E#7`. |
+| Tabs | **alphaTab** instead of VexTab | VexTab is unmaintained (last real release years ago). alphaTab is actively developed, renders standard notation **and** tab, has a built-in synth for playback, and its alphaTex language is similar in spirit to VexTab. Plain ASCII tabs are also supported for quick copy-paste. |
+| Chord diagrams | SVGuitar + chords-db | Small, MIT-licensed, crisp SVG, ~2000 voicings. |
+
+## Tech stack
+
+- **Frontend:** Vite + TypeScript, no framework (tiny router + safe `html` templates). Route-level code splitting — the home page ships ~23 KB of JS.
+- **Backend:** Cloudflare Pages Functions (`functions/`) with shared modules in `server/`.
+- **Database:** Cloudflare D1 (SQLite) with versioned migrations in `migrations/`.
+- **Fonts:** Fraunces, Inter, JetBrains Mono — self-hosted via Fontsource (no third-party requests).
+
+## Project structure
+
+```
+├── functions/            # Pages Functions = HTTP routes (file-based routing)
+│   ├── api/              #   JSON API (public + /api/admin/*, /api/auth/*)
+│   ├── song/[slug].ts    #   SEO-enhanced HTML for song pages
+│   └── sitemap.xml.ts, rss.xml.ts, robots.txt.ts
+├── server/               # Backend logic: auth, validation, D1 queries (repo.ts), SEO
+├── shared/               # Types + helpers used by both frontend and backend
+├── src/                  # Frontend SPA
+│   ├── render/           #   chord sheet, transposition, diagrams, alphaTab
+│   ├── views/            #   public pages + views/admin/*
+│   ├── ui/               #   layout, components, icons, toasts, DOM helpers
+│   └── styles/main.css   #   design system (CSS variables, both themes, print)
+├── migrations/           # D1 schema migrations (apply in order)
+├── seed/seed.sql         # Demo categories + songs
+├── tests/                # Vitest unit tests
+├── public/               # Static files (_headers, favicon, manifest)
+├── scripts/              # hash-password, copy-vendor (alphaTab assets)
+├── docs/CONTENT_FORMAT.md
+└── AGENTS.md             # Instructions for Codex / AI coding agents
+```
+
+## Quick start (local)
+
+Requirements: **Node 20+** (22 recommended) and a free Cloudflare account (only needed for deploying).
+
+```bash
+git clone https://github.com/ivansostarko/chords-app.git
+cd chords-app
+npm install
+
+cp .env.example .env
+npm run hash-password -- "your-strong-password"   # paste output into ADMIN_PASSWORD_HASH
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"  # → SESSION_SECRET
+
+npm run db:migrate:local    # create tables in the local D1 (.wrangler/)
+npm run db:seed:local       # optional demo content
+
+npm run dev:full            # build + run everything at http://localhost:8788
+```
+
+Log in at <http://localhost:8788/admin>.
+
+### Development with hot reload
+
+Run two terminals:
+
+```bash
+npm run build && npm run dev:api   # terminal 1 — Functions + D1 on :8788
+npm run dev                        # terminal 2 — Vite on :5173 (proxies /api → :8788)
+```
+
+Open <http://localhost:5173>. Frontend changes hot-reload; Function changes are picked up by Wrangler automatically.
+
+## Environment variables
+
+Wrangler reads `.env` in local development. In production, set them in **Cloudflare dashboard → Workers & Pages → chords-app → Settings → Variables and Secrets** (mark secrets as *Secret*), or via `npx wrangler pages secret put NAME`.
+
+| Variable | Required | Description |
+|---|---|---|
+| `ADMIN_USERNAME` | no (default `admin`) | Admin login name |
+| `ADMIN_PASSWORD_HASH` | **yes** in production | Output of `npm run hash-password -- "…"` (PBKDF2-SHA256, 100k iterations) |
+| `ADMIN_PASSWORD` | local only | Plain password fallback for local dev; ignored when a hash is set. **Never use in production.** |
+| `SESSION_SECRET` | **yes** | ≥ 32 random chars; signs session cookies. Rotating it logs everyone out. |
+| `SESSION_TTL_HOURS` | no (168) | Session lifetime |
+| `SITE_NAME` | no | Shown in header, titles, RSS |
+| `SITE_DESCRIPTION` | no | Tagline + meta description |
+| `SITE_URL` | no | Canonical URL used in sitemap/RSS/OG, e.g. `https://chords.sostarko.me` |
+
+Non-secret defaults live in `wrangler.toml` under `[vars]`; `.env` / dashboard values override them.
+
+## Deploying to Cloudflare Pages (free)
+
+### 1. Create the database
+
+```bash
+npx wrangler login
+npx wrangler d1 create chords-db
+```
+
+Copy the printed `database_id` into `wrangler.toml`, then:
+
+```bash
+npm run db:migrate:remote
+npm run db:seed:remote        # optional
+```
+
+### 2. Create the Pages project — pick one
+
+**A) Git integration (simplest).** Dashboard → Workers & Pages → Create → Pages → *Connect to Git* → select `ivansostarko/chords-app`.
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Environment variable: `NODE_VERSION = 22`
+
+The D1 binding is read from `wrangler.toml`. Every push to `main` deploys; PRs get preview URLs. Remember to run `npm run db:migrate:remote` when you add migrations.
+
+**B) GitHub Actions.** `.github/workflows/deploy.yml` builds, applies migrations and deploys on every push to `main`. Add repository secrets `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers* + D1 edit) and `CLOUDFLARE_ACCOUNT_ID`. Create the project once with `npx wrangler pages project create chords-app`.
+
+**C) Manual.** `npm run deploy`
+
+### 3. Secrets
+
+```bash
+npx wrangler pages secret put ADMIN_PASSWORD_HASH
+npx wrangler pages secret put SESSION_SECRET
+```
+
+Set `SITE_URL=https://chords.sostarko.me` too.
+
+### 4. Custom domain
+
+Pages project → **Custom domains** → *Set up a domain* → `chords.sostarko.me`. If `sostarko.me` is on Cloudflare DNS the CNAME is created for you; otherwise add `CNAME chords → chords-app.pages.dev` at your DNS provider.
+
+### Free-tier headroom
+
+D1 free: 5 GB storage, 5M row reads/day, 100k writes/day. Pages Functions free: 100k requests/day. A personal songbook will use a tiny fraction; public GET endpoints send `Cache-Control` headers so Cloudflare's edge absorbs repeat traffic.
+
+## Writing songs
+
+Full guide: **[docs/CONTENT_FORMAT.md](docs/CONTENT_FORMAT.md)**. In short:
+
+```text
+{start_of_verse: Verse 1}
+[G]Down by the [D/F#]harbour the [Em]lanterns are low
+{end_of_verse}
+
+{start_of_chorus}
+[C]Oh the [D]harbour [G]lights
+{end_of_chorus}
+
+{start_of_tab: Intro}
+e|-----0-----|
+E|-3---------|
+{end_of_tab}
+
+{start_of_alphatex: Intro (notation)}
+\tempo 92
+.
+\track "Guitar"
+\staff {score tabs}
+:8 3.6 0.4 0.3 0.4 0.3 0.4 0.3 0.4 |
+{end_of_alphatex}
+```
+
+Pasting from a site that uses *chords above lyrics*? Choose **Chords over words** as the format and click **Convert → ChordPro**.
+
+## API
+
+All responses are JSON. Admin routes require the session cookie.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/site` | Site name/description/url |
+| GET | `/api/categories` | Categories with published song counts |
+| GET | `/api/categories/:slug` | One category |
+| GET | `/api/posts?q=&category=&tag=&artist=&featured=1&sort=recent\|title\|popular&page=&pageSize=` | Published songs (paginated) |
+| GET | `/api/posts/:slug` | One published song |
+| POST | `/api/views/:slug` | Count a view |
+| GET | `/api/tags`, `/api/artists` | Tag / artist indexes |
+| POST | `/api/auth/login` · `/api/auth/logout` | `{username, password}` |
+| GET | `/api/auth/me` | Current admin |
+| GET | `/api/admin/stats` | Dashboard numbers |
+| GET/POST | `/api/admin/categories` | List / create |
+| PUT/DELETE | `/api/admin/categories/:id` | Update / delete (songs become uncategorised) |
+| GET/POST | `/api/admin/posts?status=all\|draft\|published&category=<id\|none>&q=&sort=&page=` | List / create |
+| GET/PUT/DELETE | `/api/admin/posts/:id` | Read / update / delete |
+
+Validation errors return `422 {error, details: {field: message}}`; slug conflicts `409`.
+
+## Security
+
+- Passwords are never stored in plain text in production (PBKDF2-SHA256 hash, constant-time compare).
+- Sessions: HMAC-SHA256 signed, `HttpOnly; Secure; SameSite=Strict` cookie; cross-origin writes are rejected.
+- Login is rate-limited (5 failures / 15 min per IP, stored in D1).
+- All user text is HTML-escaped; strict Content-Security-Policy (`script-src 'self'`) on all pages.
+- Parameterised SQL everywhere; input validated server-side (`server/validate.ts`).
+
+See [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Vite dev server (frontend, HMR) |
+| `npm run dev:api` | `wrangler pages dev` — Functions + local D1 on :8788 |
+| `npm run dev:full` | Build, then serve the full app on :8788 |
+| `npm run build` | Typecheck frontend + functions, build to `dist/` |
+| `npm test` / `npm run check` | Unit tests / typecheck + tests |
+| `npm run db:migrate:local\|remote` | Apply D1 migrations |
+| `npm run db:seed:local\|remote` | Load demo content |
+| `npm run hash-password -- "pw"` | Generate `ADMIN_PASSWORD_HASH` |
+| `npm run deploy` | Build and deploy with Wrangler |
+
+## Roadmap ideas
+
+- Full-text search with SQLite FTS5
+- Setlists / playlists and a "performance mode" (swipe between songs)
+- Image uploads (album art) via R2
+- Ukulele / alternate-tuning diagrams (chords-db includes ukulele data)
+- Import from `.cho` / Guitar Pro files (alphaTab can read GP3–7)
+- Revision history for songs
+- Multi-user roles
+
+## Contributing
+
+PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). AI-assisted contributions: see [AGENTS.md](AGENTS.md).
+
+## License
+
+**GPL-2.0-only** — required because ChordSheetJS is GPL-2.0. alphaTab is MPL-2.0, SVGuitar and chords-db are MIT, Fontsource fonts are OFL. Song content you publish is your own responsibility; make sure you have the rights to post lyrics.
+
+© Ivan Šoštarko

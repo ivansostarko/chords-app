@@ -1,0 +1,130 @@
+/**
+ * alphaTab integration (https://alphatab.net) — renders alphaTex blocks as
+ * standard notation + tablature with built-in MIDI playback.
+ *
+ * We load alphaTab's UMD bundle from /vendor/alphatab (copied by scripts/copy-vendor.mjs)
+ * on demand, so pages without tabs never download it. The UMD build can bootstrap its own
+ * web workers / audio worklets from the same file, which keeps setup bundler-agnostic.
+ */
+import type * as AlphaTabNs from '@coderline/alphatab';
+import { icon } from '../ui/icons';
+
+type AlphaTab = typeof AlphaTabNs;
+declare global {
+  interface Window {
+    alphaTab?: AlphaTab;
+  }
+}
+
+const BASE = '/vendor/alphatab/';
+let loader: Promise<AlphaTab> | null = null;
+
+export function loadAlphaTab(): Promise<AlphaTab> {
+  if (window.alphaTab) return Promise.resolve(window.alphaTab);
+  loader ??= new Promise<AlphaTab>((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `${BASE}alphaTab.min.js`;
+    s.async = true;
+    s.onload = () => (window.alphaTab ? resolve(window.alphaTab) : reject(new Error('alphaTab failed to initialise')));
+    s.onerror = () => {
+      loader = null;
+      reject(new Error('Could not load alphaTab'));
+    };
+    document.head.appendChild(s);
+  });
+  return loader;
+}
+
+function cssVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+export interface TabInstance {
+  destroy(): void;
+}
+
+/**
+ * Renders one alphaTex block. `figure` is the placeholder produced by renderSheet()
+ * (contains .alphatex-target and .alphatex-toolbar).
+ */
+export async function renderAlphaTex(figure: HTMLElement, source: string, opts: { player: boolean }): Promise<TabInstance> {
+  const target = figure.querySelector<HTMLElement>('.alphatex-target')!;
+  const toolbar = figure.querySelector<HTMLElement>('.alphatex-toolbar')!;
+  const at = await loadAlphaTab();
+  target.innerHTML = '';
+
+  const ink = cssVar('--ink') || '#222';
+  const muted = cssVar('--muted') || '#888';
+  const api = new at.AlphaTabApi(target, {
+    core: { fontDirectory: `${BASE}font/`, engine: 'svg' },
+    display: {
+      scale: window.innerWidth < 640 ? 0.8 : 1,
+      layoutMode: at.LayoutMode.Page,
+      resources: {
+        staffLineColor: muted,
+        barSeparatorColor: muted,
+        barNumberColor: muted,
+        mainGlyphColor: ink,
+        secondaryGlyphColor: muted,
+        scoreInfoColor: ink,
+      },
+    },
+    player: {
+      enablePlayer: opts.player,
+      enableCursor: true,
+      soundFont: `${BASE}soundfont/sonivox.sf2`,
+      scrollMode: at.ScrollMode.Off,
+    },
+    notation: {
+      elements: {
+        // Title is shown in our own <figcaption>.
+        scoreTitle: false,
+        scoreSubTitle: false,
+        scoreArtist: false,
+        scoreAlbum: false,
+        scoreWords: false,
+        scoreMusic: false,
+        scoreWordsAndMusic: false,
+        scoreCopyright: false,
+        guitarTuning: true,
+      },
+    },
+  } as unknown as AlphaTabNs.Settings);
+
+  api.error.on((e: Error) => {
+    target.innerHTML = `<div class="parse-error"><strong>alphaTex error:</strong> ${String(e.message || e).replace(/</g, '&lt;')}</div>`;
+  });
+
+  if (opts.player) {
+    toolbar.innerHTML = `
+      <button type="button" class="btn btn-sm" data-at="play" disabled aria-label="Play">${icon('play', 16).value}<span>Play</span></button>
+      <button type="button" class="btn btn-sm btn-ghost" data-at="stop" disabled aria-label="Stop">${icon('stop', 16).value}</button>
+      <label class="at-speed">Speed <select data-at="speed">
+        <option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option>
+      </select></label>
+      <span class="at-status">Loading sounds…</span>`;
+    const play = toolbar.querySelector<HTMLButtonElement>('[data-at="play"]')!;
+    const stop = toolbar.querySelector<HTMLButtonElement>('[data-at="stop"]')!;
+    const status = toolbar.querySelector<HTMLElement>('.at-status')!;
+    toolbar.querySelector<HTMLSelectElement>('[data-at="speed"]')!.addEventListener('change', (e) => {
+      api.playbackSpeed = Number((e.target as HTMLSelectElement).value);
+    });
+    api.soundFontLoad.on((e: { loaded: number; total: number }) => {
+      status.textContent = `Loading sounds… ${Math.round((e.loaded / Math.max(1, e.total)) * 100)}%`;
+    });
+    api.playerReady.on(() => {
+      play.disabled = false;
+      stop.disabled = false;
+      status.textContent = '';
+    });
+    api.playerStateChanged.on((e: { state: number }) => {
+      const playing = e.state === 1;
+      play.innerHTML = `${icon(playing ? 'pause' : 'play', 16).value}<span>${playing ? 'Pause' : 'Play'}</span>`;
+    });
+    play.addEventListener('click', () => api.playPause());
+    stop.addEventListener('click', () => api.stop());
+  }
+
+  api.tex(source);
+  return { destroy: () => api.destroy() };
+}

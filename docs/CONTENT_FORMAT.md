@@ -1,0 +1,130 @@
+# Writing songs — content format
+
+Each song has metadata fields (title, artist, key, capo, tuning, tempo, difficulty, tags, notes, video) edited in the admin form, and a **body** that holds lyrics, chords and tabs. The body supports three input formats (choose in the editor) plus two kinds of tab blocks that work in any format.
+
+## 1. ChordPro (recommended)
+
+Put each chord in square brackets right **before** the syllable where it's played:
+
+```text
+[G]Down by the [D/F#]harbour the [Em]lanterns are low
+```
+
+### Sections
+
+```text
+{start_of_verse: Verse 1}
+...
+{end_of_verse}
+
+{start_of_chorus}
+...
+{end_of_chorus}
+
+{start_of_bridge: Bridge}
+...
+{end_of_bridge}
+```
+
+Short forms `{sov}` `{eov}` `{soc}` `{eoc}` `{sob}` `{eob}` also work. Choruses get an accent bar; bridges a dashed bar.
+
+### Comments & instrumental lines
+
+```text
+{comment: Repeat x2}          (or {c: ...})
+| [A7] / / / | [D7] / / / |   bars with chords only
+[N.C.]Stop!                   no chord
+```
+
+### Supported chord names
+
+Anything like `C`, `Cm`, `C7`, `Cmaj7`, `Cm7b5`, `Csus4`, `Cadd9`, `C6/9`, `Cdim7`, `C+`, slash chords `D/F#`. Sharps and flats both work (`F#`, `Gb`). Transposition keeps the suffix and bass note.
+
+Tip: in the editor, select a chord name like `G` and click **[Chord]** to wrap it as `[G]`.
+
+## 2. Chords over words
+
+The common copy-paste format — chords on the line above the lyrics, aligned with spaces:
+
+```text
+G           D/F#        Em
+Down by the harbour the lanterns are low
+```
+
+Use a **monospace-aligned** source. You can keep it as-is, or click **Convert → ChordPro** in the editor to turn it into ChordPro permanently (more robust when lines wrap on phones).
+
+## 3. Ultimate Guitar style
+
+Like chords-over-words, but with section headers in brackets:
+
+```text
+[Verse 1]
+G        D
+Hello world
+
+[Chorus]
+C    Am
+La la la
+```
+
+## Tab blocks (any format)
+
+### ASCII tab — quick and simple
+
+```text
+{start_of_tab: Intro riff}
+e|-----------------|
+B|-----------------|
+G|-----0-----0-----|
+D|---0---0-----0---|
+A|-----------------|
+E|-3---------------|
+{end_of_tab}
+```
+
+`{sot}` / `{eot}` also work. Rendered in a monospace box exactly as typed (whitespace preserved). Not transposed.
+
+### alphaTex — real notation, tablature and playback
+
+Rendered by [alphaTab](https://alphatab.net): standard notation + tab, playback with tempo control, and a cursor that follows the music.
+
+```text
+{start_of_alphatex: Intro riff}
+\title "Intro riff"
+\tempo 92
+.
+\track "Guitar"
+\staff {score tabs}
+\tuning (E4 B3 G3 D3 A2 E2)
+:8 3.6 0.4 0.3 0.4 0.3 0.4 0.3 0.4 | 0.5 2.4 0.3 2.4 0.3 2.4 0.3 2.4 |
+{end_of_alphatex}
+```
+
+alphaTex cheat-sheet:
+
+| Syntax | Meaning |
+|---|---|
+| `fret.string` | A note — `3.6` = 3rd fret on the 6th (low E) string |
+| `:4` `:8` `:16` | Set duration (quarter, eighth, sixteenth) for following notes |
+| `(0.3 2.2)` | Notes played together (a chord) |
+| `r` | Rest |
+| `\|` | Bar line |
+| `\staff {tabs}` | Tab only · `{score tabs}` notation + tab · `{score}` notation only |
+| `\tuning (...)` | String tuning, high to low |
+| `\tempo 92` | Tempo in BPM |
+| `3.6{h}` `5.3{b (0 4)}` `7.2{v}` | Hammer-on, bend, vibrato (effects in `{}`) |
+
+Full reference: <https://alphatab.net/docs/alphatex/introduction>. alphaTex blocks are not transposed (the fret numbers are absolute).
+
+## Metadata fields
+
+| Field | Notes |
+|---|---|
+| Key | Original key. Displayed and used to choose sharps/flats when transposing. |
+| Capo | 0–12. Shown on the song page. Chords are written as shapes you play. |
+| Tuning | Free text; presets offered. |
+| Tags | Comma separated; normalised to lowercase slugs (`Folk Rock` → `folk-rock`). |
+| Notes | Plain text — strumming patterns, tips. Line breaks are preserved. |
+| Video | YouTube or Vimeo URL, embedded privacy-friendly (`youtube-nocookie.com`, Vimeo `dnt=1`). |
+| Featured | Shows the song on the home page. |
+| Status | Drafts are only visible in the admin. |

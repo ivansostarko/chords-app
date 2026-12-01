@@ -1,0 +1,18 @@
+# Cloudflare Pages configuration — https://developers.cloudflare.com/pages/functions/wrangler-configuration/
+name = "chords-app"
+pages_build_output_dir = "./dist"
+compatibility_date = "2025-11-01"
+
+# Plain (non-secret) variables. Secrets (ADMIN_PASSWORD_HASH, SESSION_SECRET …)
+# go in .env locally and in the Cloudflare dashboard / `wrangler pages secret put` in production.
+[vars]
+SITE_NAME = "Chords"
+SITE_DESCRIPTION = "Guitar chords, lyrics and tabs."
+SITE_URL = "https://chords.sostarko.me"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chords-db"
+# Replace with the id printed by `npx wrangler d1 create chords-db`
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

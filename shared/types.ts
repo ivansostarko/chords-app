@@ -1,0 +1,98 @@
+// Types shared by the frontend (src/) and Pages Functions (functions/, server/).
+
+export type ContentFormat = 'chordpro' | 'chords_over_words' | 'ultimate_guitar';
+export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
+export type PostStatus = 'draft' | 'published';
+
+export const CONTENT_FORMATS: ContentFormat[] = ['chordpro', 'chords_over_words', 'ultimate_guitar'];
+export const DIFFICULTIES: Difficulty[] = ['beginner', 'intermediate', 'advanced'];
+export const STATUSES: PostStatus[] = ['draft', 'published'];
+
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  color: string;
+  sort_order: number;
+  post_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PostSummary {
+  id: number;
+  title: string;
+  slug: string;
+  artist: string;
+  category_id: number | null;
+  category_name: string | null;
+  category_slug: string | null;
+  category_color: string | null;
+  song_key: string;
+  capo: number;
+  difficulty: Difficulty;
+  tags: string[];
+  status: PostStatus;
+  featured: boolean;
+  views: number;
+  published_at: string | null;
+  updated_at: string;
+}
+
+export interface Post extends PostSummary {
+  content: string;
+  content_format: ContentFormat;
+  tuning: string;
+  tempo: number | null;
+  video_url: string;
+  notes: string;
+  created_at: string;
+}
+
+/** Payload accepted by POST/PUT /api/admin/posts */
+export interface PostInput {
+  title: string;
+  slug?: string;
+  artist?: string;
+  category_id?: number | null;
+  content?: string;
+  content_format?: ContentFormat;
+  song_key?: string;
+  capo?: number;
+  tuning?: string;
+  tempo?: number | null;
+  difficulty?: Difficulty;
+  video_url?: string;
+  notes?: string;
+  tags?: string[] | string;
+  status?: PostStatus;
+  featured?: boolean;
+}
+
+export interface CategoryInput {
+  name: string;
+  slug?: string;
+  description?: string;
+  color?: string;
+  sort_order?: number;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface SiteInfo {
+  name: string;
+  description: string;
+  url: string;
+}
+
+export interface ApiError {
+  error: string;
+  details?: Record<string, string>;
+}

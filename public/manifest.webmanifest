@@ -1,0 +1,10 @@
+{
+  "name": "Chords",
+  "short_name": "Chords",
+  "description": "Guitar chords, lyrics and tabs.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#15120f",
+  "theme_color": "#15120f",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

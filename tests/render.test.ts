@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { renderSheet } from '../src/render/chordsheet';
+
+describe('renderSheet', () => {
+  it('escapes HTML in lyrics', () => {
+    const r = renderSheet('[Am]La <img src=x onerror=alert(1)> & co', 'chordpro', 0, '');
+    expect(r.html).not.toContain('<img');
+    expect(r.html).toContain('&lt;img');
+  });
+  it('transposes and collects unique chords', () => {
+    const r = renderSheet('[G]a [D/F#]b [G]c', 'chordpro', 2, 'A');
+    expect(r.chords).toEqual(['A', 'E/G#']);
+  });
+  it('renders tab and alphaTex placeholders', () => {
+    const r = renderSheet('{sot: Riff}\ne|-0-|\n{eot}\n{start_of_alphatex}\n:4 0.6\n{end_of_alphatex}', 'chordpro', 0, '');
+    expect(r.html).toContain('class="ascii-tab"');
+    expect(r.html).toContain('data-alphatex-index="0"');
+  });
+  it('supports chords-over-words input', () => {
+    const r = renderSheet('G       C\nHello world', 'chords_over_words', 0, '');
+    expect(r.chords).toEqual(['G', 'C']);
+  });
+});
