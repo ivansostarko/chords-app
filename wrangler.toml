@@ -9,6 +9,11 @@ compatibility_date = "2025-11-01"
 SITE_NAME = "Chords"
 SITE_DESCRIPTION = "Guitar chords, lyrics and tabs."
 SITE_URL = "https://chords.sostarko.me"
+ADMIN_USERNAME = "ivan"
+NODE_VERSION = "22"
+SESSION_SECRET = "yes"
+SESSION_TTL_HOURS = "168"
+
 
 [[d1_databases]]
 binding = "DB"
@@ -17,10 +22,3 @@ database_name = "chords-db"
 database_id = "0642b3a5-7246-431a-ba95-936609718610"
 migrations_dir = "migrations"
 
-[vars]
-ADMIN_USERNAME = "ivan"
-NODE_VERSION = "22"
-SESSION_SECRET = "yes"
-SESSION_TTL_HOURS = "168"
-SITE_NAME = "Chords"
-SITE_URL = "https://chords.sostarko.me"
