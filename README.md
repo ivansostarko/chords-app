@@ -25,6 +25,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎸 Choose Guitar or Ukulele for each song; chord diagrams use that instrument's voicings
 - 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
+- ⭐ Anonymous star ratings and nickname-based comments on each song
 - 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
 - ⌨️ Keyboard shortcuts: `[` `]` transpose · `-` `=` size · `s` scroll · `d` diagrams · `c` columns · `/` search
 - 🌗 Dark ("stage") and light ("paper") themes, responsive hamburger navigation and a top route loader
@@ -41,6 +42,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🖼 Album cover uploads to private R2 storage, served through the app
 - 💾 Create and restore database backups in private R2, including linked album artwork
 - 📥 Import `.cho`/ChordPro text and Guitar Pro 3–7 files · restore earlier song revisions
+- 💬 Edit or delete comments for each song in the admin editor
 - 📊 Optional GA4 and Microsoft Clarity IDs under Settings, with consent-gated loading
 
 ## Why these libraries?
@@ -253,6 +255,7 @@ All responses are JSON. Admin routes require the session cookie.
 | GET | `/api/categories` | Legacy category API (retained for existing data) |
 | GET | `/api/posts?q=&category=&tag=&artist=&featured=1&sort=recent\|title\|popular&page=&pageSize=` | Published songs (paginated) |
 | GET | `/api/posts/:slug` | One published song |
+| GET/POST | `/api/posts/:slug/feedback` | Read song ratings/comments; submit a rating or comment |
 | POST | `/api/views/:slug` | Count a view |
 | GET | `/api/tags`, `/api/artists` | Tag / artist indexes |
 | POST | `/api/auth/login` · `/api/auth/logout` | `{username, password}` |
@@ -266,6 +269,8 @@ All responses are JSON. Admin routes require the session cookie.
 | GET/PUT/DELETE | `/api/admin/posts/:id` | Read / update / delete |
 | GET | `/api/admin/posts/:id/revisions` | List song revisions |
 | POST | `/api/admin/posts/:id/revisions/:revisionId` | Restore a previous version |
+| GET | `/api/admin/posts/:id/comments?page=&pageSize=` | List a song's comments |
+| PUT/DELETE | `/api/admin/posts/:id/comments/:commentId` | Edit or delete a song comment |
 
 Validation errors return `422 {error, details: {field: message}}`; slug conflicts `409`.
 
@@ -273,7 +278,7 @@ Validation errors return `422 {error, details: {field: message}}`; slug conflict
 
 - Passwords are never stored in plain text in production (Argon2id hash, constant-time compare).
 - Sessions: HMAC-SHA256 signed, `HttpOnly; Secure; SameSite=Strict` cookie; cross-origin writes are rejected.
-- Login is rate-limited (5 failures / 15 min per IP, stored in D1).
+- Login is rate-limited (5 failures / 15 min per IP); song ratings (5 / hour) and comments (3 / 10 min) are also rate-limited in D1.
 - All user text is HTML-escaped; strict Content-Security-Policy allows only bundled scripts and the analytics providers configured in Settings.
 - Parameterised SQL everywhere; input validated server-side (`server/validate.ts`).
 
@@ -302,6 +307,8 @@ Artists are now the primary browsing and admin taxonomy. Manage names under **Ad
 The `0002_song_features.sql` migration historically added FTS5 search, song revision snapshots, album-art keys, and setlist tables. Migration `0005_song_instrument.sql` adds the per-song guitar/ukulele choice and preserves existing songs identified by ukulele tuning. Migration `0006_remove_setlists.sql` permanently drops the former setlist tables and their data; existing backups remain restorable, but any setlist data in them is ignored. Apply migrations locally or remotely with `npm run db:migrate:local` / `npm run db:migrate:remote` before deploying code that uses them.
 
 The `0003_tracking_settings.sql` migration adds persistent analytics settings. Use the admin **Settings** page for a GA4 measurement ID (`G-...`) and/or a Microsoft Clarity project ID. Arbitrary scripts are rejected. Optional trackers load only after visitors accept the analytics prompt; visitors may reject or reopen their choice via **Cookie settings** in the footer.
+
+The `0007_song_feedback.sql` migration adds per-song star ratings, comments, and D1-backed rate-limit buckets. Apply it locally or remotely before deploying the feedback APIs.
 
 Album-art uploads use the `ALBUM_ART` R2 binding described above. The upload endpoint validates image type and size, uses generated object names, and exposes images through `/media/:key` rather than a public R2 URL.
 

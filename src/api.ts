@@ -151,5 +151,11 @@ export const api = {
     createPost: (p: PostInput) => request<Post>('POST', '/api/admin/posts', p),
     updatePost: (id: number, p: PostInput) => request<Post>('PUT', `/api/admin/posts/${id}`, p),
     deletePost: (id: number) => request<void>('DELETE', `/api/admin/posts/${id}`),
+    comments: (id: number, page = 1, pageSize = 25) =>
+      request<Paginated<SongComment>>('GET', `/api/admin/posts/${id}/comments${qs({ page, pageSize })}`),
+    updateComment: (postId: number, commentId: number, nickname: string, content: string) =>
+      request<SongComment>('PUT', `/api/admin/posts/${postId}/comments/${commentId}`, { nickname, content }),
+    deleteComment: (postId: number, commentId: number) =>
+      request<void>('DELETE', `/api/admin/posts/${postId}/comments/${commentId}`),
   },
 };

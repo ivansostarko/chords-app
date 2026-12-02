@@ -1,5 +1,5 @@
 import { ChordProFormatter, ChordsOverWordsParser, UltimateGuitarParser } from 'chordsheetjs';
-import type { AlbumSummary, ContentFormat, Post, PostInput, PostRevision, SongInstrument } from '../../../shared/types';
+import type { AlbumSummary, ContentFormat, Post, PostInput, PostRevision, SongComment, SongInstrument } from '../../../shared/types';
 import { slugify } from '../../../shared/slug';
 import { api, ApiError } from '../../api';
 import { importGuitarPro } from '../../render/alphatab';
@@ -8,7 +8,7 @@ import { splitSegments } from '../../render/segments';
 import { navigate, type View } from '../../router';
 import { site } from '../../state';
 import { setTitle } from '../../ui/components';
-import { $, $$, debounce, html, setHTML } from '../../ui/dom';
+import { $, $$, debounce, formatDate, html, setHTML } from '../../ui/dom';
 import { icon } from '../../ui/icons';
 import { confirmDialog, toast } from '../../ui/toast';
 import { adminLayout, handleAdminError, requireAuth } from './shell';
@@ -136,6 +136,18 @@ function editorForm(
           </details>
           ${p.id ? html`<details class="meta-box"><summary>Revision history (${revisions.length})</summary>
             ${revisions.length ? html`<ul class="revision-list">${revisions.map((revision) => html`<li><span>${revision.created_at}</span><button type="button" class="btn btn-ghost" data-act="restore" data-revision="${revision.id}">Restore</button></li>`)}</ul>` : html`<p class="muted">No previous versions yet. A snapshot is created each time you save changes.</p>`}
+          </details>` : ''}
+          ${p.id ? html`<details class="meta-box admin-comments" data-admin-comments>
+            <summary>Comments <span class="muted" data-comments-count></span></summary>
+            <div class="admin-comments-body">
+              <p class="muted small" data-comments-status role="status">Open to load comments.</p>
+              <div data-comments-list></div>
+              <nav class="admin-comment-pages" data-comments-pages aria-label="Comment pages" hidden>
+                <button type="button" class="btn btn-ghost btn-sm" data-comments-page="prev">Previous</button>
+                <span class="muted small" data-comments-page-label></span>
+                <button type="button" class="btn btn-ghost btn-sm" data-comments-page="next">Next</button>
+              </nav>
+            </div>
           </details>` : ''}
         </section>
 
@@ -344,6 +356,134 @@ export function editorView(): View {
         }
       });
 
+      const commentsBox = $('[data-admin-comments]', main) as HTMLDetailsElement | null;
+      if (id && commentsBox) {
+        const commentsStatus = $('[data-comments-status]', commentsBox)!;
+        const commentsCount = $('[data-comments-count]', commentsBox)!;
+        const commentsList = $('[data-comments-list]', commentsBox)!;
+        const commentsPages = $('[data-comments-pages]', commentsBox)!;
+        const pageLabel = $('[data-comments-page-label]', commentsBox)!;
+        let commentsPage = 1;
+        let commentsRequest = 0;
+        let commentsLoaded = false;
+
+        const loadComments = async (page: number) => {
+          const requestNumber = ++commentsRequest;
+          commentsStatus.textContent = 'Loading comments…';
+          try {
+            const result = await api.admin.comments(id, page);
+            if (requestNumber !== commentsRequest) return;
+            if (page > result.totalPages) {
+              await loadComments(result.totalPages);
+              return;
+            }
+            commentsPage = result.page;
+            commentsLoaded = true;
+            commentsCount.textContent = `(${result.total})`;
+            commentsStatus.textContent = result.total ? '' : 'No comments yet.';
+            setHTML(
+              commentsList,
+              result.items.length
+                ? html`<ul class="admin-comment-list">${result.items.map((comment: SongComment) => html`
+                    <li class="admin-comment" data-comment-item="${comment.id}">
+                      <div class="admin-comment-meta">
+                        <strong>${comment.nickname}</strong>
+                        <time datetime="${comment.created_at}">${formatDate(comment.created_at)}</time>
+                      </div>
+                      <label class="field"><span>Nickname</span><input data-comment-nickname value="${comment.nickname}" maxlength="40" required /></label>
+                      <label class="field"><span>Comment</span><textarea data-comment-content rows="3" maxlength="2000" required>${comment.content}</textarea></label>
+                      <div class="row-actions">
+                        <button type="button" class="btn btn-ghost btn-sm" data-comment-save="${comment.id}">Save changes</button>
+                        <button type="button" class="btn btn-danger btn-sm" data-comment-delete="${comment.id}">Delete</button>
+                      </div>
+                    </li>`)}
+                  </ul>`
+                : html``,
+            );
+            commentsPages.hidden = result.totalPages <= 1;
+            pageLabel.textContent = `Page ${result.page} of ${result.totalPages}`;
+            $('[data-comments-page="prev"]', commentsPages)!.toggleAttribute('disabled', result.page <= 1);
+            $('[data-comments-page="next"]', commentsPages)!.toggleAttribute('disabled', result.page >= result.totalPages);
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) handleAdminError(error);
+            commentsStatus.textContent = error instanceof Error ? error.message : 'Could not load comments.';
+          }
+        };
+
+        const onCommentsToggle = () => {
+          if (commentsBox.open && !commentsLoaded) void loadComments(1);
+        };
+        const stopCommentEditorEvent = (event: Event) => event.stopPropagation();
+        const onCommentsKeydown = (event: KeyboardEvent) => {
+          if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
+        };
+        const onCommentsClick = async (event: Event) => {
+          const target = event.target as Element;
+          const pageButton = target.closest<HTMLButtonElement>('[data-comments-page]');
+          if (pageButton && !pageButton.disabled) {
+            void loadComments(commentsPage + (pageButton.dataset.commentsPage === 'next' ? 1 : -1));
+            return;
+          }
+
+          const saveButton = target.closest<HTMLButtonElement>('[data-comment-save]');
+          if (saveButton) {
+            const item = saveButton.closest<HTMLElement>('[data-comment-item]')!;
+            const nickname = ($('[data-comment-nickname]', item) as HTMLInputElement).value.trim();
+            const content = ($('[data-comment-content]', item) as HTMLTextAreaElement).value.trim();
+            if (!nickname || !content) {
+              toast('Nickname and comment are required', 'error');
+              return;
+            }
+            saveButton.disabled = true;
+            try {
+              await api.admin.updateComment(id, Number(saveButton.dataset.commentSave), nickname, content);
+              toast('Comment updated', 'ok');
+              void loadComments(commentsPage);
+            } catch (error) {
+              if (error instanceof ApiError && error.status === 401) handleAdminError(error);
+              toast(error instanceof Error ? error.message : 'Could not update comment', 'error');
+            } finally {
+              saveButton.disabled = false;
+            }
+            return;
+          }
+
+          const deleteButton = target.closest<HTMLButtonElement>('[data-comment-delete]');
+          if (deleteButton) {
+            if (!(await confirmDialog({
+              title: 'Delete comment?',
+              message: 'This comment will be permanently deleted.',
+              confirm: 'Delete',
+              danger: true,
+            }))) return;
+            deleteButton.disabled = true;
+            try {
+              await api.admin.deleteComment(id, Number(deleteButton.dataset.commentDelete));
+              toast('Comment deleted', 'ok');
+              void loadComments(commentsPage);
+            } catch (error) {
+              if (error instanceof ApiError && error.status === 401) handleAdminError(error);
+              toast(error instanceof Error ? error.message : 'Could not delete comment', 'error');
+            } finally {
+              deleteButton.disabled = false;
+            }
+          }
+        };
+
+        commentsBox.addEventListener('toggle', onCommentsToggle);
+        commentsBox.addEventListener('click', onCommentsClick);
+        commentsBox.addEventListener('input', stopCommentEditorEvent);
+        commentsBox.addEventListener('change', stopCommentEditorEvent);
+        commentsBox.addEventListener('keydown', onCommentsKeydown);
+        cleanups.push(
+          () => commentsBox.removeEventListener('toggle', onCommentsToggle),
+          () => commentsBox.removeEventListener('click', onCommentsClick),
+          () => commentsBox.removeEventListener('input', stopCommentEditorEvent),
+          () => commentsBox.removeEventListener('change', stopCommentEditorEvent),
+          () => commentsBox.removeEventListener('keydown', onCommentsKeydown),
+        );
+      }
+
       // ── Save ──────────────────────────────────────────────────────────
       const save = async (status: string, thenView = false) => {
         $$('.field-error', main).forEach((el) => (el.textContent = ''));
@@ -384,6 +524,7 @@ export function editorView(): View {
         void save(status);
       });
       const onKey = (e: KeyboardEvent) => {
+        if ((e.target as Element).closest('[data-admin-comments]')) return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           e.preventDefault();
           void save(post.status ?? 'draft');

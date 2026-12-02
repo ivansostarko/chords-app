@@ -287,6 +287,55 @@ export async function createSongComment(
   return row;
 }
 
+export async function listSongComments(
+  db: D1Database,
+  postId: number,
+  page: number,
+  pageSize: number,
+): Promise<Paginated<SongComment>> {
+  const offset = (page - 1) * pageSize;
+  const [postResult, countResult, commentsResult] = await db.batch([
+    db.prepare('SELECT id FROM posts WHERE id = ?').bind(postId),
+    db.prepare('SELECT COUNT(*) AS total FROM song_comments WHERE post_id = ?').bind(postId),
+    db
+      .prepare(
+        'SELECT id, nickname, content, created_at FROM song_comments WHERE post_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+      )
+      .bind(postId, pageSize, offset),
+  ]);
+  if (!postResult?.results?.length) throw new HttpError(404, 'Post not found');
+  const total = ((countResult?.results?.[0] as { total: number } | undefined)?.total) ?? 0;
+  return {
+    items: (commentsResult?.results ?? []) as SongComment[],
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
+}
+
+export async function updateSongComment(
+  db: D1Database,
+  postId: number,
+  commentId: number,
+  nickname: string,
+  content: string,
+): Promise<SongComment> {
+  const row = await db
+    .prepare(
+      'UPDATE song_comments SET nickname = ?, content = ? WHERE post_id = ? AND id = ? RETURNING id, nickname, content, created_at',
+    )
+    .bind(nickname, content, postId, commentId)
+    .first<SongComment>();
+  if (!row) throw new HttpError(404, 'Comment not found');
+  return row;
+}
+
+export async function deleteSongComment(db: D1Database, postId: number, commentId: number): Promise<void> {
+  const result = await db.prepare('DELETE FROM song_comments WHERE post_id = ? AND id = ?').bind(postId, commentId).run();
+  if (!result.meta.changes) throw new HttpError(404, 'Comment not found');
+}
+
 export async function consumeFeedbackRateLimit(
   db: D1Database,
   ipHash: string,
