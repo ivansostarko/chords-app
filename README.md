@@ -134,7 +134,7 @@ Non-secret defaults live in `wrangler.toml` under `[vars]`; `.env` / dashboard v
 
 ## Deploying to Cloudflare Pages (free)
 
-### 1. Create the database and album-art bucket
+### 1. Create the database and R2 bucket
 
 ```bash
 npx wrangler login
@@ -142,7 +142,26 @@ npx wrangler d1 create chords-db
 npx wrangler r2 bucket create chords-album-art
 ```
 
-Copy the printed D1 `database_id` into `wrangler.toml`. The R2 binding is configured there as `ALBUM_ART`; create the named bucket before deploying. Apply migrations after that:
+Copy the printed D1 `database_id` into `wrangler.toml`. The R2 bucket must be named `chords-album-art`; the app expects the binding name `ALBUM_ART`, already declared in `wrangler.toml`:
+
+```toml
+[[r2_buckets]]
+binding = "ALBUM_ART"
+bucket_name = "chords-album-art"
+```
+
+For a Wrangler-config-based deployment, create the bucket once and keep this binding in the config. If you manage bindings in the Cloudflare dashboard instead:
+
+1. Open **Workers & Pages** and select the `chords-app` Pages project.
+2. Choose the **Production** environment (repeat for **Preview** if you use preview deployments).
+3. Go to **Settings → Bindings → Add → R2 bucket**.
+4. Set **Variable name** to `ALBUM_ART`, select the `chords-album-art` bucket, save, then redeploy.
+
+The binding connects the Pages Functions directly to R2; no S3 access keys or public bucket URL are needed. Keep public access disabled: the app stores uploads in R2 and serves them through `/media/:key`. In the admin song editor, upload album art with the image field (JPEG, PNG, WebP or AVIF, up to 5 MB).
+
+For local development, `wrangler pages dev` provides a local R2 binding and persists its data under `.wrangler/state`; local uploads do not appear in the production bucket.
+
+Apply database migrations after creating the D1 database:
 
 ```bash
 npm run db:migrate:remote
@@ -269,7 +288,7 @@ The `0002_song_features.sql` migration adds FTS5 search, setlists, song revision
 
 The `0003_tracking_settings.sql` migration adds persistent analytics settings. Use the admin **Settings** page for a GA4 measurement ID (`G-...`) and/or a Microsoft Clarity project ID. Arbitrary scripts are rejected. Optional trackers load only after visitors accept the analytics prompt; visitors may reject or reopen their choice via **Cookie settings** in the footer.
 
-Album-art objects use the `ALBUM_ART` R2 binding configured in `wrangler.toml`. Create the bucket with `npx wrangler r2 bucket create chords-album-art`. The upload endpoint validates image type and size, uses generated object names, and exposes images through `/media/:key` rather than a public R2 URL.
+Album-art uploads use the `ALBUM_ART` R2 binding described above. The upload endpoint validates image type and size, uses generated object names, and exposes images through `/media/:key` rather than a public R2 URL.
 
 The editor accepts `.cho`, `.pro` and text ChordPro files. Guitar Pro `.gp3`–`.gp7` and `.gpx` files are parsed by bundled alphaTab and converted to embedded alphaTex notation. Each saved song update stores a revision; use **Revision history** in the editor to restore a snapshot.
 
