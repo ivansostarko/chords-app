@@ -129,6 +129,10 @@ Full reference: <https://alphatab.net/docs/alphatex/introduction>. alphaTex bloc
 | Featured | Shows the song on the home page. |
 | Status | Drafts are only visible in the admin. |
 
+## Site settings and SEO
+
+The admin **Settings** page accepts a Google Analytics 4 measurement ID and Microsoft Clarity project ID; it does not accept executable snippets. These optional providers load only after visitor consent, which can be changed using **Cookie settings** in the site footer. Public pages expose canonical/meta information, and `/sitemap.xml` plus `/llms.txt` provide machine-readable discovery links. The privacy policy and terms of use are application-specific starting drafts and should be reviewed by the site operator.
+
 ## Importing files
 
 Use **Import .cho / Guitar Pro** in the editor. `.cho`, `.pro` and `.txt` files are loaded as text into the ChordPro editor. Guitar Pro `.gp3`–`.gp7` and `.gpx` files are parsed in the browser by alphaTab and converted to an alphaTex tab block; imported notation is retained with the song body and rendered by alphaTab.

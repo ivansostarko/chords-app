@@ -29,5 +29,7 @@ export function siteInfo(env: Env, request?: Request): SiteInfo {
     name: env.SITE_NAME || 'Chords',
     description: env.SITE_DESCRIPTION || 'Guitar chords, lyrics and tabs.',
     url: (env.SITE_URL || fallbackUrl).replace(/\/+$/, ''),
+    google_analytics_id: '',
+    microsoft_clarity_id: '',
   };
 }

@@ -1,4 +1,14 @@
-import type { Category, Paginated, Post, PostInput, PostRevision, PostSummary, Setlist, SetlistSummary } from '../shared/types';
+import type {
+  Category,
+  Paginated,
+  Post,
+  PostInput,
+  PostRevision,
+  PostSummary,
+  Setlist,
+  SetlistSummary,
+  TrackingSettings,
+} from '../shared/types';
 import { toFts5Query } from '../shared/search';
 import { HttpError } from './http';
 import type { CleanCategory, CleanPost, CleanSetlist } from './validate';
@@ -479,4 +489,34 @@ export async function stats(db: D1Database) {
     )
     .first<{ posts: number; published: number; drafts: number; artists: number; views: number }>();
   return row!;
+}
+
+export async function getTrackingSettings(db: D1Database): Promise<TrackingSettings> {
+  const { results } = await db
+    .prepare("SELECT key, value FROM site_settings WHERE key IN ('google_analytics_id', 'microsoft_clarity_id')")
+    .all<{ key: string; value: string }>();
+  const settings: TrackingSettings = { google_analytics_id: '', microsoft_clarity_id: '' };
+  for (const row of results) {
+    if (row.key === 'google_analytics_id') settings.google_analytics_id = row.value;
+    if (row.key === 'microsoft_clarity_id') settings.microsoft_clarity_id = row.value;
+  }
+  return settings;
+}
+
+export async function updateTrackingSettings(db: D1Database, settings: TrackingSettings): Promise<TrackingSettings> {
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO site_settings (key, value, updated_at) VALUES ('google_analytics_id', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      )
+      .bind(settings.google_analytics_id, now()),
+    db
+      .prepare(
+        `INSERT INTO site_settings (key, value, updated_at) VALUES ('microsoft_clarity_id', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      )
+      .bind(settings.microsoft_clarity_id, now()),
+  ]);
+  return getTrackingSettings(db);
 }

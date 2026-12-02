@@ -3,6 +3,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './styles/main.css';
 
+import { configureAnalytics, pauseAnalytics, trackPageView } from './analytics';
 import { api } from './api';
 import { route, startRouter } from './router';
 import { site } from './state';
@@ -21,6 +22,8 @@ const adminArtistsView = () => import('./views/admin/artists').then((m) => m.adm
 const setlistsView = () => import('./views/setlists').then((m) => m.setlistsView());
 const performanceView = () => import('./views/setlists').then((m) => m.performanceView());
 const adminSetlistsView = () => import('./views/admin/setlists').then((m) => m.adminSetlistsView());
+const adminSettingsView = () => import('./views/admin/settings').then((m) => m.adminSettingsView());
+const legalView = () => import('./views/legal');
 
 // Public
 route('/', homeView);
@@ -30,6 +33,8 @@ route('/category/:slug', () => songsView('category'));
 route('/artists', artistsView);
 route('/setlists', setlistsView);
 route('/setlist/:slug', performanceView);
+route('/privacy-policy', () => legalView().then((m) => m.legalView('privacy')));
+route('/terms-of-use', () => legalView().then((m) => m.legalView('terms')));
 route('/song/:slug', songView);
 // Admin
 route('/admin', dashboardView);
@@ -39,6 +44,7 @@ route('/admin/posts/new', editorView);
 route('/admin/posts/:id', editorView);
 route('/admin/artists', adminArtistsView);
 route('/admin/setlists', adminSetlistsView);
+route('/admin/settings', adminSettingsView);
 
 async function boot(): Promise<void> {
   try {
@@ -46,8 +52,17 @@ async function boot(): Promise<void> {
   } catch {
     /* fall back to defaults */
   }
+  configureAnalytics(site, { suppressPrompt: location.pathname.startsWith('/admin') });
   renderChrome(site);
-  startRouter(document.getElementById('app')!, notFoundView, markActiveNav);
+  startRouter(document.getElementById('app')!, notFoundView, (path) => {
+    markActiveNav(path);
+    if (path.startsWith('/admin')) pauseAnalytics();
+    else {
+      configureAnalytics(site);
+      const currentPath = `${location.pathname}${location.search}`;
+      window.setTimeout(() => trackPageView(currentPath), 0);
+    }
+  });
 }
 
 void boot();

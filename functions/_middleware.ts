@@ -16,6 +16,9 @@ export const onRequest: Handler = async (ctx) => {
   res.headers.set('x-frame-options', 'DENY');
   if (res.headers.get('content-type')?.includes('text/html')) {
     res.headers.set('content-security-policy', CONTENT_SECURITY_POLICY);
+    if (new URL(ctx.request.url).pathname.startsWith('/admin')) {
+      res.headers.set('x-robots-tag', 'noindex, nofollow');
+    }
   }
   return res;
 };

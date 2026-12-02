@@ -85,7 +85,18 @@ export function songView(): View {
         }
       }
       const p = post;
-      setTitle(`${p.title}${p.artist ? ` – ${p.artist}` : ''}`, site.name);
+      const descriptionLyrics = p.content
+        .replace(/\{[^}]*\}/g, '')
+        .replace(/\[[^\]]+\]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 110);
+      const seoDescription = `${p.title}${p.artist ? ` by ${p.artist}` : ''} chords${p.song_key ? ` in ${p.song_key}` : ''}.${descriptionLyrics ? ` ${descriptionLyrics}` : ''}`;
+      setTitle(`${p.title}${p.artist ? ` – ${p.artist}` : ''}`, site.name, {
+        description: seoDescription,
+        type: 'article',
+        image: p.album_art_key ? new URL(`/media/${p.album_art_key}`, site.url).href : undefined,
+      });
 
       // View counter: once per browser session.
       try {

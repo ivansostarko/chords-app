@@ -25,6 +25,7 @@ export function describe(post: Post): string {
 /** Injects title/meta/OG/JSON-LD, preloaded data and a crawlable fallback into the SPA shell. */
 export function rewriteShell(shell: Response, site: SiteInfo, post: Post): Response {
   const url = `${site.url}/song/${post.slug}`;
+  const image = post.album_art_key ? `${site.url}/media/${post.album_art_key}` : undefined;
   const title = `${post.title}${post.artist ? ` – ${post.artist}` : ''} chords | ${site.name}`;
   const description = describe(post);
   const jsonLd = {
@@ -36,6 +37,7 @@ export function rewriteShell(shell: Response, site: SiteInfo, post: Post): Respo
     url,
     datePublished: post.published_at ?? undefined,
     dateModified: post.updated_at,
+    image,
   };
   const safeJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
   const head = `
@@ -46,7 +48,8 @@ export function rewriteShell(shell: Response, site: SiteInfo, post: Post): Respo
     <meta property="og:description" content="${escapeHtml(description)}">
     <meta property="og:url" content="${escapeHtml(url)}">
     <meta property="og:site_name" content="${escapeHtml(site.name)}">
-    <meta name="twitter:card" content="summary">
+    ${image ? `<meta property="og:image" content="${escapeHtml(image)}"><meta property="og:image:alt" content="Album art for ${escapeHtml(post.title)}">` : ''}
+    <meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">
     <script type="application/ld+json">${safeJson(jsonLd)}</script>
     <script id="preload-post" type="application/json">${safeJson(post)}</script>`;
   const fallback = `<article class="ssr-fallback"><h1>${escapeHtml(post.title)}</h1>

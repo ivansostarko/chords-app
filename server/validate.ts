@@ -8,6 +8,7 @@ import {
   type PostInput,
   type PostStatus,
   type SetlistInput,
+  type TrackingSettings,
 } from '../shared/types';
 import { normalizeTags, slugify } from '../shared/slug';
 import { HttpError } from './http';
@@ -81,6 +82,20 @@ export interface CleanSetlist {
   description: string;
   is_public: number;
   post_ids: number[];
+}
+
+export function validateTrackingSettings(input: TrackingSettings): TrackingSettings {
+  const e: Errors = {};
+  const google_analytics_id = str(input?.google_analytics_id, 24, 'google_analytics_id', e).toUpperCase();
+  if (google_analytics_id && !/^G-[A-Z0-9]{4,20}$/.test(google_analytics_id)) {
+    e.google_analytics_id = 'Use a GA4 measurement ID such as G-ABC123DEF4';
+  }
+  const microsoft_clarity_id = str(input?.microsoft_clarity_id, 32, 'microsoft_clarity_id', e);
+  if (microsoft_clarity_id && !/^[a-zA-Z0-9]{6,32}$/.test(microsoft_clarity_id)) {
+    e.microsoft_clarity_id = 'Use the alphanumeric project ID from Microsoft Clarity';
+  }
+  fail(e);
+  return { google_analytics_id, microsoft_clarity_id };
 }
 
 export function validateSetlist(input: SetlistInput): CleanSetlist {

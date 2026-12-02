@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeTags, slugify } from '../shared/slug';
 import { HttpError } from '../server/http';
 import { plainLyrics } from '../server/seo';
-import { validateCategory, validatePost, validateSetlist } from '../server/validate';
+import { validateCategory, validatePost, validateSetlist, validateTrackingSettings } from '../server/validate';
 import { toFts5Query } from '../shared/search';
 
 describe('slugify', () => {
@@ -60,6 +60,22 @@ describe('validateSetlist', () => {
 
   it('rejects duplicate song IDs', () => {
     expect(() => validateSetlist({ name: 'Duplicate', post_ids: [2, 2] })).toThrow(HttpError);
+  });
+});
+
+describe('validateTrackingSettings', () => {
+  it('accepts provider IDs and normalizes the GA measurement ID', () => {
+    expect(validateTrackingSettings({ google_analytics_id: 'g-abc123def4', microsoft_clarity_id: 'abc123def' })).toEqual({
+      google_analytics_id: 'G-ABC123DEF4',
+      microsoft_clarity_id: 'abc123def',
+    });
+  });
+
+  it('rejects pasted tracking scripts', () => {
+    expect(() => validateTrackingSettings({
+      google_analytics_id: '<script>track()</script>',
+      microsoft_clarity_id: '',
+    })).toThrow(HttpError);
   });
 });
 

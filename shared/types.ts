@@ -120,6 +120,13 @@ export interface SiteInfo {
   name: string;
   description: string;
   url: string;
+  google_analytics_id: string;
+  microsoft_clarity_id: string;
+}
+
+export interface TrackingSettings {
+  google_analytics_id: string;
+  microsoft_clarity_id: string;
 }
 
 export interface ApiError {

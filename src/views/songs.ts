@@ -24,7 +24,16 @@ export function songsView(mode: 'all' | 'category' = 'all'): View {
       }
 
       const heading = category?.name ?? (artist ? artist : tag ? `#${tag}` : search ? `Results for “${search}”` : 'All songs');
-      setTitle(heading, site.name);
+      setTitle(heading, site.name, {
+        description: category?.description || (artist
+          ? `Browse songs by ${artist} in the ${site.name} songbook.`
+          : tag
+            ? `Browse songs tagged ${tag} in the ${site.name} songbook.`
+            : search
+              ? `Search songs, artists and lyrics in the ${site.name} songbook.`
+              : `Browse guitar chords, lyrics and tabs in the ${site.name} songbook.`),
+        noindex: Boolean(search || tag || artist || q.get('category')),
+      });
 
       setHTML(
         outlet,

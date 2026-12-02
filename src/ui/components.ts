@@ -1,11 +1,58 @@
 import type { Category, Paginated, PostSummary } from '../../shared/types';
+import { site } from '../state';
 import { html, raw, type Raw } from './dom';
 import { icon } from './icons';
 
 export const DIFFICULTY_LABEL = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' } as const;
 
-export function setTitle(title: string, siteName: string): void {
-  document.title = title ? `${title} · ${siteName}` : siteName;
+export interface PageSeo {
+  description?: string;
+  image?: string;
+  noindex?: boolean;
+  type?: 'website' | 'article';
+}
+
+function upsertMeta(selector: string, attribute: 'name' | 'property', key: string, value: string): void {
+  let meta = document.head.querySelector<HTMLMetaElement>(selector);
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.setAttribute(attribute, key);
+    document.head.append(meta);
+  }
+  meta.content = value;
+}
+
+export function setTitle(title: string, siteName: string, seo: PageSeo = {}): void {
+  const fullTitle = title ? `${title} · ${siteName}` : siteName;
+  const description = seo.description ?? site.description;
+  const canonical = new URL(location.pathname, site.url).href;
+  document.title = fullTitle;
+  upsertMeta('meta[name="description"]', 'name', 'description', description);
+  upsertMeta('meta[property="og:title"]', 'property', 'og:title', fullTitle);
+  upsertMeta('meta[property="og:description"]', 'property', 'og:description', description);
+  upsertMeta('meta[property="og:url"]', 'property', 'og:url', canonical);
+  upsertMeta('meta[property="og:site_name"]', 'property', 'og:site_name', siteName);
+  upsertMeta('meta[property="og:type"]', 'property', 'og:type', seo.type ?? 'website');
+  if (seo.image) {
+    upsertMeta('meta[property="og:image"]', 'property', 'og:image', seo.image);
+    upsertMeta('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary_large_image');
+  } else {
+    document.head.querySelector('meta[property="og:image"]')?.remove();
+    upsertMeta('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary');
+  }
+  let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'canonical';
+    document.head.append(link);
+  }
+  link.href = canonical;
+  const robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+  if (seo.noindex || location.pathname.startsWith('/admin')) {
+    upsertMeta('meta[name="robots"]', 'name', 'robots', 'noindex, nofollow');
+  } else {
+    robots?.remove();
+  }
 }
 
 export function songItem(p: PostSummary): Raw {

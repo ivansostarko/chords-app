@@ -457,6 +457,8 @@ select {
 }
 .footer-links {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 18px;
 }
 .footer-links a {
@@ -1248,6 +1250,65 @@ body.is-admin .site-footer {
 .revision-list li > span,
 .setlist-order .grow {
   flex: 1;
+}
+.legal-page {
+  max-width: 820px;
+  line-height: 1.75;
+}
+.legal-page h2 {
+  margin: 32px 0 8px;
+  font: 600 1.4rem/1.2 var(--font-display);
+}
+.legal-page li {
+  margin-block: 8px;
+}
+.settings-panel {
+  max-width: 760px;
+}
+.settings-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 20px;
+}
+.settings-form .field {
+  gap: 6px;
+}
+.analytics-consent {
+  position: fixed;
+  z-index: 100;
+  inset: auto 12px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 50px #0005;
+}
+.analytics-consent__copy p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.analytics-consent__actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+@media (max-width: 560px) {
+  .analytics-consent {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .analytics-consent__actions {
+    justify-content: flex-end;
+  }
 }
 
 /* Chord sheet (ChordSheetJS HtmlDivFormatter output) */

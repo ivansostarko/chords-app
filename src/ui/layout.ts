@@ -1,4 +1,5 @@
 import type { SiteInfo } from '../../shared/types';
+import { openAnalyticsPreferences } from '../analytics';
 import { navigate } from '../router';
 import { $, html, setHTML, store } from './dom';
 import { icon } from './icons';
@@ -50,11 +51,15 @@ export function renderChrome(site: SiteInfo): void {
           <a href="/rss.xml" data-external>${icon('rss', 14)} RSS</a>
           <a href="https://github.com/ivansostarko/chords-app" target="_blank" rel="noopener">${icon('github', 14)} Source</a>
           <a href="/admin">Admin</a>
+          <a href="/privacy-policy">Privacy</a>
+          <a href="/terms-of-use">Terms</a>
+          ${site.google_analytics_id || site.microsoft_clarity_id ? html`<button type="button" class="linklike" data-act="analytics-settings">Cookie settings</button>` : ''}
         </p>
       </div>`,
   );
 
   $('.theme-toggle')!.addEventListener('click', () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark'));
+  $('[data-act="analytics-settings"]')?.addEventListener('click', openAnalyticsPreferences);
   const form = $('.header-search') as HTMLFormElement;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -72,6 +77,8 @@ export function renderChrome(site: SiteInfo): void {
 
 export function markActiveNav(path: string): void {
   document.body.classList.toggle('is-admin', path.startsWith('/admin'));
+  const analyticsPreferences = document.querySelector<HTMLElement>('[data-act="analytics-settings"]');
+  if (analyticsPreferences) analyticsPreferences.hidden = path.startsWith('/admin');
   for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-nav]')) {
     a.classList.toggle('is-active', path.startsWith(a.dataset.nav!));
   }

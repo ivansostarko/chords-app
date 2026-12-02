@@ -27,7 +27,8 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🌗 Dark ("stage") and light ("paper") themes, fully responsive, accessible
 - 🔎 SQLite FTS5 search across titles, artists, tags and lyrics · Artists · tags
 - 🎶 Public setlists with a performance mode navigable by swipe, touch and arrow keys
-- 📈 SEO: server-rendered meta/OG tags & JSON-LD per song, `sitemap.xml`, `rss.xml`, `robots.txt`
+- 🧭 SEO: server-rendered song metadata, `sitemap.xml`, `robots.txt`, and `/llms.txt`
+- 📄 Public privacy policy and terms of use
 
 **For you (admin)**
 - 🔐 Password login (Argon2id hash in env vars, signed HttpOnly cookie, rate-limited)
@@ -35,6 +36,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🗂 Artist index · drafts & publishing · featured songs · view counts
 - 🖼 Album-art uploads to private R2 storage, served through the app
 - 📥 Import `.cho`/ChordPro text and Guitar Pro 3–7 files · restore earlier song revisions
+- 📊 Optional GA4 and Microsoft Clarity IDs under Settings, with consent-gated loading
 
 ## Why these libraries?
 
@@ -151,7 +153,7 @@ npm run db:seed:remote        # optional
 
 The D1 binding is read from `wrangler.toml`. Every push to `main` deploys; PRs get preview URLs. Remember to run `npm run db:migrate:remote` when you add migrations.
 
-**B) GitHub Actions.** `.github/workflows/deploy.yml` builds, applies migrations and deploys on every push to `main`. Add repository secrets `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers* + D1 edit) and `CLOUDFLARE_ACCOUNT_ID`. Create the project once with `npx wrangler pages project create chords-app`.
+**B) GitHub Actions.** `.github/workflows/deploy.yml` builds, applies migrations and deploys on every push to `main`. Add repository secrets `CLOUDFLARE_API_TOKEN` (Workers/Pages edit, D1 edit, and R2 edit) and `CLOUDFLARE_ACCOUNT_ID`. Create the project once with `npx wrangler pages project create chords-app`.
 
 **C) Manual.** `npm run deploy`
 
@@ -207,7 +209,7 @@ All responses are JSON. Admin routes require the session cookie.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/site` | Site name/description/url |
+| GET | `/api/site` | Site name/description/url and public analytics IDs |
 | GET | `/api/categories` | Legacy category API (retained for existing data) |
 | GET | `/api/posts?q=&category=&tag=&artist=&featured=1&sort=recent\|title\|popular&page=&pageSize=` | Published songs (paginated) |
 | GET | `/api/posts/:slug` | One published song |
@@ -217,6 +219,7 @@ All responses are JSON. Admin routes require the session cookie.
 | POST | `/api/auth/login` · `/api/auth/logout` | `{username, password}` |
 | GET | `/api/auth/me` | Current admin |
 | GET | `/api/admin/stats` | Dashboard numbers |
+| GET/PUT | `/api/admin/settings` | Read/update GA4 and Microsoft Clarity IDs |
 | GET/POST/PUT/DELETE | `/api/admin/setlists` and `/api/admin/setlists/:id` | Manage ordered setlists |
 | POST | `/api/admin/album-art` | Upload an album-art image (JPEG, PNG, WebP or AVIF; max 5 MB) |
 | GET/POST | `/api/admin/posts?status=all\|draft\|published&artist=&q=&sort=&page=` | List / create |
@@ -231,7 +234,7 @@ Validation errors return `422 {error, details: {field: message}}`; slug conflict
 - Passwords are never stored in plain text in production (Argon2id hash, constant-time compare).
 - Sessions: HMAC-SHA256 signed, `HttpOnly; Secure; SameSite=Strict` cookie; cross-origin writes are rejected.
 - Login is rate-limited (5 failures / 15 min per IP, stored in D1).
-- All user text is HTML-escaped; strict Content-Security-Policy (`script-src 'self'`) on all pages.
+- All user text is HTML-escaped; strict Content-Security-Policy allows only bundled scripts and the analytics providers configured in Settings.
 - Parameterised SQL everywhere; input validated server-side (`server/validate.ts`).
 
 See [SECURITY.md](SECURITY.md) to report a vulnerability.
@@ -258,9 +261,13 @@ Artists are now the primary browsing and admin taxonomy. Enter an artist on each
 
 The `0002_song_features.sql` migration adds FTS5 search, setlists, song revision snapshots and album-art keys. Apply it locally or remotely with `npm run db:migrate:local` / `npm run db:migrate:remote` before deploying code that uses it. Setlist management is under `/admin/setlists`; public setlists open in performance mode with swipe, arrow-key and previous/next navigation.
 
+The `0003_tracking_settings.sql` migration adds persistent analytics settings. Use the admin **Settings** page for a GA4 measurement ID (`G-...`) and/or a Microsoft Clarity project ID. Arbitrary scripts are rejected. Optional trackers load only after visitors accept the analytics prompt; visitors may reject or reopen their choice via **Cookie settings** in the footer.
+
 Album-art objects use the `ALBUM_ART` R2 binding configured in `wrangler.toml`. Create the bucket with `npx wrangler r2 bucket create chords-album-art`. The upload endpoint validates image type and size, uses generated object names, and exposes images through `/media/:key` rather than a public R2 URL.
 
 The editor accepts `.cho`, `.pro` and text ChordPro files. Guitar Pro `.gp3`–`.gp7` and `.gpx` files are parsed by bundled alphaTab and converted to embedded alphaTex notation. Each saved song update stores a revision; use **Revision history** in the editor to restore a snapshot.
+
+`/sitemap.xml` lists published songs, public setlists, and public landing/legal pages. `/llms.txt` describes the public songbook. Public routes update canonical, description, Open Graph, and Twitter metadata; admin pages are marked `noindex`. The privacy and terms pages in [legal.ts](./src/views/legal.ts) are general drafts for this application, not legal advice—review them against the operator’s actual practices and jurisdiction before relying on them.
 
 ## Contributing
 

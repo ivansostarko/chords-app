@@ -7,7 +7,7 @@ import { html, setHTML } from '../ui/dom';
 export function categoriesView(): View {
   return {
     async render(outlet) {
-      setTitle('Categories', site.name);
+      setTitle('Categories', site.name, { description: `Browse songs by category on ${site.name}.` });
       const cats = await api.categories();
       setHTML(
         outlet,
@@ -23,7 +23,7 @@ export function categoriesView(): View {
 export function artistsView(): View {
   return {
     async render(outlet) {
-      setTitle('Artists', site.name);
+      setTitle('Artists', site.name, { description: `Browse artists and their songs in the ${site.name} songbook.` });
       const artists = await api.artists();
       const groups = new Map<string, typeof artists>();
       for (const a of artists) {
@@ -52,7 +52,7 @@ export function artistsView(): View {
 export function notFoundView(): View {
   return {
     render(outlet) {
-      setTitle('Not found', site.name);
+      setTitle('Not found', site.name, { description: 'The page you requested could not be found.', noindex: true });
       setHTML(
         outlet,
         html`<div class="container empty-state">

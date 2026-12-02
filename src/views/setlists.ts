@@ -9,7 +9,7 @@ import { $, html, setHTML } from '../ui/dom';
 export function setlistsView(): View {
   return {
     async render(outlet) {
-      setTitle('Setlists', site.name);
+      setTitle('Setlists', site.name, { description: `Public song lists for practice and performance from ${site.name}.` });
       const { items } = await api.setlists().then((items) => ({ items }));
       setHTML(
         outlet,
@@ -37,7 +37,9 @@ export function performanceView(): View {
     },
     async render(outlet, ctx) {
       const setlist = await api.setlist(ctx.params.slug!) as Setlist;
-      setTitle(`${setlist.name} · Setlist`, site.name);
+      setTitle(`${setlist.name} · Setlist`, site.name, {
+        description: setlist.description || `${setlist.name}: a ${setlist.songs.length}-song setlist from ${site.name}.`,
+      });
       let index = 0;
       let post: Post | null = null;
       setHTML(outlet, html`<main class="performance">

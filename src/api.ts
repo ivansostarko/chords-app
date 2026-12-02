@@ -10,6 +10,7 @@ import type {
   SetlistInput,
   SetlistSummary,
   SiteInfo,
+  TrackingSettings,
 } from '../shared/types';
 
 export class ApiError extends Error {
@@ -88,6 +89,8 @@ export const api = {
 
   admin: {
     stats: () => request<AdminStats>('GET', '/api/admin/stats'),
+    settings: () => request<TrackingSettings>('GET', '/api/admin/settings'),
+    updateSettings: (s: TrackingSettings) => request<TrackingSettings>('PUT', '/api/admin/settings', s),
     categories: () => request<Category[]>('GET', '/api/admin/categories'),
     artists: () => request<{ artist: string; count: number }[]>('GET', '/api/admin/artists'),
     setlists: () => request<SetlistSummary[]>('GET', '/api/admin/setlists'),
