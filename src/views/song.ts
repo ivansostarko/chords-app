@@ -134,6 +134,7 @@ export function songView(): View {
               <dl class="facts">
                 <div><dt>Key</dt><dd id="key-fact">${p.song_key || '—'}</dd></div>
                 <div><dt>Capo</dt><dd>${p.capo ? `${p.capo}${['st', 'nd', 'rd'][p.capo - 1] ?? 'th'} fret` : 'None'}</dd></div>
+                <div><dt>Instrument</dt><dd>${p.instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}</dd></div>
                 <div><dt>Tuning</dt><dd>${p.tuning}</dd></div>
                 ${p.tempo ? html`<div><dt>Tempo</dt><dd>${p.tempo} bpm</dd></div>` : ''}
                 <div><dt>Level</dt><dd><span class="diff diff--${p.difficulty}">${DIFFICULTY_LABEL[p.difficulty]}</span></dd></div>
@@ -235,7 +236,7 @@ export function songView(): View {
           if (event.relatedTarget instanceof Node && hoveredChord?.contains(event.relatedTarget)) return;
           hideChordTooltip();
         });
-        void renderDiagrams(tooltip, [name], diagramColors(), p.tuning)
+        void renderDiagrams(tooltip, [name], diagramColors(), p.tuning, p.instrument)
           .then(() => {
             if (version !== tooltipVersion || chordTooltip !== tooltip) return;
             tooltip.removeAttribute('aria-busy');
@@ -292,7 +293,7 @@ export function songView(): View {
       };
       const paintDiagrams = async () => {
         if (!sheet) return;
-        await renderDiagrams(diagramsEl, sheet.chords, diagramColors(), p.tuning);
+        await renderDiagrams(diagramsEl, sheet.chords, diagramColors(), p.tuning, p.instrument);
         diagramsEl.hidden = !prefs.diagrams || !sheet.chords.length;
       };
       const savePrefs = () => store.set('songPrefs', prefs);

@@ -23,6 +23,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 📄 Export a clean song sheet to PDF from the browser's print dialog
 - 🔁 **Key-aware transposition** (G +3 → Bb, not A#), remembered per song
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
+- 🎸 Choose Guitar or Ukulele for each song; chord diagrams use that instrument's voicings
 - 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
 - 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
 - ⌨️ Keyboard shortcuts: `[` `]` transpose · `-` `=` size · `s` scroll · `d` diagrams · `c` columns · `/` search
@@ -37,7 +38,8 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 **For you (admin)**
 - 🔐 Password login (Argon2id hash, signed HttpOnly cookie, rate-limited, Cloudflare Turnstile verification)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
-- 🗂 Artist index · drafts & publishing · featured songs · view counts
+- 🗂 Full artist management · drafts & publishing · featured songs · view counts
+- 🎶 Setlist editor with public/private visibility and a reorderable performance running order
 - 🖼 Album cover uploads to private R2 storage, served through the app
 - 💾 Create and restore database backups in private R2, including linked album artwork
 - 📥 Import `.cho`/ChordPro text and Guitar Pro 3–7 files · restore earlier song revisions
@@ -261,6 +263,8 @@ All responses are JSON. Admin routes require the session cookie.
 | GET | `/api/admin/stats` | Dashboard numbers |
 | GET/PUT | `/api/admin/settings` | Read/update GA4 and Microsoft Clarity IDs |
 | GET/POST/PUT/DELETE | `/api/admin/setlists` and `/api/admin/setlists/:id` | Manage ordered setlists |
+| GET/POST | `/api/admin/artists` | List / create artists |
+| PUT/DELETE | `/api/admin/artists/:id` | Rename / delete artists (remove or reassign their albums first) |
 | POST | `/api/admin/album-art` | Upload an album-art image (JPEG, PNG, WebP or AVIF; max 5 MB) |
 | GET/POST | `/api/admin/posts?status=all\|draft\|published&artist=&q=&sort=&page=` | List / create |
 | GET/PUT/DELETE | `/api/admin/posts/:id` | Read / update / delete |
@@ -295,11 +299,11 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Artists and legacy categories
 
-Artists are now the primary browsing and admin taxonomy. Enter an artist on each song; the public Artist index and admin artist list are generated from song metadata. Existing category tables, assignments, and API routes remain in place to avoid data loss, but categories are no longer the main browsing UI.
+Artists are now the primary browsing and admin taxonomy. Manage names under **Admin → Artists**, then link artists to songs in the editor; the public Artist index lists artists with published songs. Existing category tables, assignments, and API routes remain in place to avoid data loss, but categories are no longer the main browsing UI.
 
 ## Setlists, album art and migrations
 
-The `0002_song_features.sql` migration adds FTS5 search, setlists, song revision snapshots and album-art keys. Apply it locally or remotely with `npm run db:migrate:local` / `npm run db:migrate:remote` before deploying code that uses it. Setlist management is under `/admin/setlists`; public setlists open in performance mode with swipe, arrow-key and previous/next navigation.
+The `0002_song_features.sql` migration adds FTS5 search, setlists, song revision snapshots and album-art keys. Migration `0005_song_instrument.sql` adds the per-song guitar/ukulele choice and preserves existing songs identified by ukulele tuning. Apply migrations locally or remotely with `npm run db:migrate:local` / `npm run db:migrate:remote` before deploying code that uses them. Setlist management is under `/admin/setlists`; public setlists open in performance mode with swipe, arrow-key and previous/next navigation.
 
 The `0003_tracking_settings.sql` migration adds persistent analytics settings. Use the admin **Settings** page for a GA4 measurement ID (`G-...`) and/or a Microsoft Clarity project ID. Arbitrary scripts are rejected. Optional trackers load only after visitors accept the analytics prompt; visitors may reject or reopen their choice via **Cookie settings** in the footer.
 

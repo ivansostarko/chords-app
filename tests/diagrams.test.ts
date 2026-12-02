@@ -8,6 +8,12 @@ describe('chord diagrams', () => {
     expect(voicing?.positions.length).toBeGreaterThan(0);
   });
 
+  it('uses the selected instrument even when the tuning label is not instrument-specific', async () => {
+    const voicing = await findVoicing('C', 'Standard (E A D G B E)', 'ukulele');
+    expect(voicing?.strings).toBe(4);
+    expect(voicing?.positions.length).toBeGreaterThan(0);
+  });
+
   it('generates voicings for a non-standard ukulele tuning', async () => {
     const voicing = await findVoicing('D', 'Ukulele (A D F# B)');
     expect(voicing?.strings).toBe(4);

@@ -3,6 +3,7 @@
 export type ContentFormat = 'chordpro' | 'chords_over_words' | 'ultimate_guitar';
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 export type PostStatus = 'draft' | 'published';
+export type SongInstrument = 'guitar' | 'ukulele';
 
 export const CONTENT_FORMATS: ContentFormat[] = ['chordpro', 'chords_over_words', 'ultimate_guitar'];
 export const DIFFICULTIES: Difficulty[] = ['beginner', 'intermediate', 'advanced'];
@@ -35,6 +36,7 @@ export interface PostSummary {
   category_slug: string | null;
   category_color: string | null;
   album_art_key: string;
+  instrument: SongInstrument;
   song_key: string;
   capo: number;
   difficulty: Difficulty;
@@ -67,6 +69,7 @@ export interface PostInput {
   album_art_key?: string;
   content?: string;
   content_format?: ContentFormat;
+  instrument?: SongInstrument;
   song_key?: string;
   capo?: number;
   tuning?: string;
@@ -141,6 +144,7 @@ export interface ArtistSummary {
   id: number;
   artist: string;
   count: number;
+  album_count: number;
 }
 
 export interface ArtistInput {

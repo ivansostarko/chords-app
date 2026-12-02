@@ -9,6 +9,7 @@ import {
   type Difficulty,
   type PostInput,
   type PostStatus,
+  type SongInstrument,
   type SetlistInput,
   type TrackingSettings,
 } from '../shared/types';
@@ -68,6 +69,7 @@ export interface CleanPost {
   album_art_key: string;
   content: string;
   content_format: ContentFormat;
+  instrument: SongInstrument;
   song_key: string;
   capo: number;
   tuning: string;
@@ -226,6 +228,12 @@ export function validatePost(input: PostInput): CleanPost {
   }
 
   const tuning = str(input?.tuning, 80, 'tuning', e) || 'Standard (E A D G B E)';
+  const rawInstrument: unknown = input?.instrument;
+  let instrument: SongInstrument = /ukulele/i.test(tuning) ? 'ukulele' : 'guitar';
+  if (rawInstrument !== undefined && rawInstrument !== null && rawInstrument !== '') {
+    if (rawInstrument === 'guitar' || rawInstrument === 'ukulele') instrument = rawInstrument;
+    else e.instrument = 'Choose guitar or ukulele';
+  }
   const notes = str(input?.notes, 5000, 'notes', e);
   const tags = normalizeTags(input?.tags).join(',');
   fail(e);
@@ -240,6 +248,7 @@ export function validatePost(input: PostInput): CleanPost {
     album_art_key,
     content,
     content_format,
+    instrument,
     song_key,
     capo,
     tuning,

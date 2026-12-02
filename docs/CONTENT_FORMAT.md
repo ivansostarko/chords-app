@@ -1,6 +1,6 @@
 # Writing songs — content format
 
-Each song has metadata fields (title, artist, key, capo, tuning, tempo, difficulty, tags, notes, video) edited in the admin form, and a **body** that holds lyrics, chords and tabs. The body supports three input formats (choose in the editor) plus two kinds of tab blocks that work in any format.
+Each song has metadata fields (title, artist, instrument, key, capo, tuning, tempo, difficulty, tags, notes, video) edited in the admin form, and a **body** that holds lyrics, chords and tabs. The body supports three input formats (choose in the editor) plus two kinds of tab blocks that work in any format.
 
 ## 1. ChordPro (recommended)
 
@@ -123,7 +123,8 @@ Full reference: <https://alphatab.net/docs/alphatex/introduction>. alphaTex bloc
 |---|---|
 | Key | Original key. Displayed and used to choose sharps/flats when transposing. |
 | Capo | 0–12. Shown on the song page. Chords are written as shapes you play. |
-| Tuning | Free text; guitar presets plus `Ukulele (G C E A)` are offered. Standard guitar and ukulele voicings use chords-db. Other recognized six-string tunings generate chord shapes from the tuning notes. |
+| Instrument | Choose Guitar or Ukulele. Standard chord diagrams use the matching instrument database. |
+| Tuning | Free text; presets are filtered by instrument. Standard guitar and ukulele voicings use chords-db. Other recognized six-string tunings generate chord shapes from the tuning notes. Existing songs whose tuning mentions Ukulele retain the ukulele instrument when migrated. |
 | Tags | Comma separated; normalised to lowercase slugs (`Folk Rock` → `folk-rock`). |
 | Notes | Plain text — strumming patterns, tips. Line breaks are preserved. |
 | Video | YouTube or Vimeo URL, embedded privacy-friendly (`youtube-nocookie.com`, Vimeo `dnt=1`). |

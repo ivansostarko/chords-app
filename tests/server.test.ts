@@ -27,7 +27,12 @@ describe('slugify', () => {
 describe('validatePost', () => {
   it('fills defaults and builds a slug', () => {
     const p = validatePost({ title: 'Hello', artist: 'World' });
-    expect(p).toMatchObject({ slug: 'hello-world', status: 'draft', capo: 0, content_format: 'chordpro', featured: 0 });
+    expect(p).toMatchObject({ slug: 'hello-world', status: 'draft', capo: 0, content_format: 'chordpro', featured: 0, instrument: 'guitar' });
+  });
+  it('infers ukulele for legacy tuning strings and validates explicit instrument choices', () => {
+    expect(validatePost({ title: 'Ukulele tune', tuning: 'Ukulele (G C E A)' }).instrument).toBe('ukulele');
+    expect(validatePost({ title: 'Ukulele tune', instrument: 'ukulele' }).instrument).toBe('ukulele');
+    expect(() => validatePost({ title: 'Invalid instrument', instrument: 'banjo' as never })).toThrow(HttpError);
   });
   it('rejects bad values with field details', () => {
     try {

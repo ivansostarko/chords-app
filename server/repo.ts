@@ -21,7 +21,7 @@ type Row = Record<string, unknown>;
 const SUMMARY_COLUMNS = `
   p.id, p.title, p.slug, p.artist, p.artist_id, p.album_id, a.title AS album_title, a.slug AS album_slug,
   a.cover_art_key AS album_cover_key, p.category_id, p.song_key, p.capo, p.difficulty,
-  p.tags, p.status, p.featured, p.views, p.published_at, p.updated_at, p.album_art_key,
+  p.tags, p.status, p.featured, p.views, p.published_at, p.updated_at, p.album_art_key, p.instrument,
   c.name AS category_name, c.slug AS category_slug, c.color AS category_color`;
 
 const FULL_COLUMNS = `${SUMMARY_COLUMNS},
@@ -46,6 +46,7 @@ function toSummary(r: Row): PostSummary {
     category_slug: (r.category_slug as string | null) ?? null,
     category_color: (r.category_color as string | null) ?? null,
     album_art_key: (r.album_art_key as string | null) ?? '',
+    instrument: r.instrument as PostSummary['instrument'],
     song_key: r.song_key as string,
     capo: r.capo as number,
     difficulty: r.difficulty as PostSummary['difficulty'],
@@ -278,13 +279,13 @@ export async function createPost(db: D1Database, p: CleanPost): Promise<Post> {
     const row = await db
       .prepare(
         `INSERT INTO posts (title, slug, artist, artist_id, album_id, category_id, album_art_key, content, content_format, song_key,
-           capo, tuning, tempo, difficulty, video_url, notes, tags, status, featured, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+           capo, tuning, instrument, tempo, difficulty, video_url, notes, tags, status, featured, published_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       )
       .bind(
         p.title, p.slug, relations.artist, relations.artistId, relations.albumId, p.category_id, p.album_art_key, p.content,
-        p.content_format, p.song_key, p.capo, p.tuning, p.tempo, p.difficulty, p.video_url, p.notes, p.tags, p.status, p.featured,
-        publishedAt,
+        p.content_format, p.song_key, p.capo, p.tuning, p.instrument, p.tempo, p.difficulty, p.video_url, p.notes, p.tags,
+        p.status, p.featured, publishedAt,
       )
       .first<{ id: number }>();
     return (await getPostById(db, row!.id))!;
@@ -306,6 +307,7 @@ export async function updatePost(db: D1Database, id: number, p: CleanPost): Prom
              'title', title, 'slug', slug, 'artist', artist, 'artist_id', artist_id, 'album_id', album_id,
              'category_id', category_id, 'album_art_key', album_art_key,
              'content', content, 'content_format', content_format, 'song_key', song_key, 'capo', capo, 'tuning', tuning,
+             'instrument', instrument,
              'tempo', tempo, 'difficulty', difficulty, 'video_url', video_url, 'notes', notes, 'tags', tags,
              'status', status, 'featured', featured
            ) FROM posts WHERE id = ?`,
@@ -313,15 +315,15 @@ export async function updatePost(db: D1Database, id: number, p: CleanPost): Prom
         .bind(id),
       db.prepare(
         `UPDATE posts SET title = ?, slug = ?, artist = ?, artist_id = ?, album_id = ?, category_id = ?, album_art_key = ?,
-           content = ?, content_format = ?, song_key = ?, capo = ?, tuning = ?, tempo = ?, difficulty = ?, video_url = ?, notes = ?,
+           content = ?, content_format = ?, song_key = ?, capo = ?, tuning = ?, instrument = ?, tempo = ?, difficulty = ?, video_url = ?, notes = ?,
            tags = ?, status = ?, featured = ?,
            published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, ?) ELSE published_at END,
            updated_at = ?
          WHERE id = ?`,
       ).bind(
         p.title, p.slug, relations.artist, relations.artistId, relations.albumId, p.category_id, p.album_art_key, p.content,
-        p.content_format, p.song_key, p.capo, p.tuning, p.tempo, p.difficulty, p.video_url, p.notes, p.tags, p.status, p.featured,
-        p.status, now(), now(), id,
+        p.content_format, p.song_key, p.capo, p.tuning, p.instrument, p.tempo, p.difficulty, p.video_url, p.notes, p.tags,
+        p.status, p.featured, p.status, now(), now(), id,
       ),
     ]);
     if (!res.meta.changes) throw new HttpError(404, 'Post not found');
@@ -349,16 +351,19 @@ export async function listTags(db: D1Database): Promise<{ tag: string; count: nu
   return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
-export async function listArtists(db: D1Database, includeDrafts = false): Promise<{ id: number; artist: string; count: number }[]> {
+export async function listArtists(db: D1Database, includeDrafts = false): Promise<
+  { id: number; artist: string; count: number; album_count: number }[]
+> {
   const publishedFilter = includeDrafts ? '' : "AND p.status = 'published'";
   const having = includeDrafts ? '' : 'HAVING COUNT(p.id) > 0';
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.name AS artist, COUNT(p.id) AS count FROM artists a
+      `SELECT a.id, a.name AS artist, COUNT(DISTINCT p.id) AS count, COUNT(DISTINCT al.id) AS album_count FROM artists a
        LEFT JOIN posts p ON p.artist_id = a.id ${publishedFilter}
+       LEFT JOIN albums al ON al.artist_id = a.id
        GROUP BY a.id ${having} ORDER BY a.name COLLATE NOCASE`,
     )
-    .all<{ id: number; artist: string; count: number }>();
+    .all<{ id: number; artist: string; count: number; album_count: number }>();
   return results;
 }
 
@@ -370,6 +375,33 @@ export async function createArtist(db: D1Database, name: string): Promise<{ id: 
     if (isUniqueViolation(err)) throw new HttpError(409, 'Artist already exists', { name: 'Already used by another artist' });
     throw err;
   }
+}
+
+export async function updateArtist(db: D1Database, id: number, name: string): Promise<{ id: number; name: string }> {
+  const updatedAt = now();
+  try {
+    const [updated] = await db.batch([
+      db.prepare('UPDATE artists SET name = ?, updated_at = ? WHERE id = ? RETURNING id, name').bind(name, updatedAt, id),
+      db.prepare('UPDATE posts SET artist = ?, updated_at = ? WHERE artist_id = ?').bind(name, updatedAt, id),
+    ]);
+    const row = updated?.results?.[0] as { id: number; name: string } | undefined;
+    if (!row) throw new HttpError(404, 'Artist not found');
+    return row;
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new HttpError(409, 'Artist already exists', { name: 'Already used by another artist' });
+    throw err;
+  }
+}
+
+export async function deleteArtist(db: D1Database, id: number): Promise<void> {
+  const [artist, albums, deleted] = await db.batch([
+    db.prepare('SELECT id FROM artists WHERE id = ?').bind(id),
+    db.prepare('SELECT id FROM albums WHERE artist_id = ? LIMIT 1').bind(id),
+    db.prepare('DELETE FROM artists WHERE id = ? AND NOT EXISTS (SELECT 1 FROM albums WHERE artist_id = ?)').bind(id, id),
+  ]);
+  if (!artist?.results?.length) throw new HttpError(404, 'Artist not found');
+  if (albums?.results?.length) throw new HttpError(409, 'Delete or reassign this artist’s albums before deleting the artist');
+  if (!deleted?.meta.changes) throw new HttpError(404, 'Artist not found');
 }
 
 function albumSummary(row: Row): AlbumSummary {
@@ -731,7 +763,13 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
   ];
   const insertJson = (table: string, columns: string[], rows: Row[]) => {
     if (!rows.length) return;
-    const projection = columns.map((column) => `json_extract(value, '$.${column}')`).join(', ');
+    const projection = columns
+      .map((column) =>
+        column === 'instrument'
+          ? `COALESCE(json_extract(value, '$.instrument'), CASE WHEN lower(json_extract(value, '$.tuning')) LIKE '%ukulele%' THEN 'ukulele' ELSE 'guitar' END)`
+          : `json_extract(value, '$.${column}')`,
+      )
+      .join(', ');
     statements.push(
       db
         .prepare(`INSERT INTO ${table} (${columns.join(', ')}) SELECT ${projection} FROM json_each(?)`)
@@ -748,7 +786,7 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
   insertJson(
     'posts',
     [
-      'id', 'title', 'slug', 'artist', 'category_id', 'content', 'content_format', 'song_key', 'capo', 'tuning', 'tempo',
+      'id', 'title', 'slug', 'artist', 'category_id', 'content', 'content_format', 'song_key', 'capo', 'tuning', 'instrument', 'tempo',
       'difficulty', 'video_url', 'notes', 'tags', 'status', 'featured', 'views', 'published_at', 'created_at', 'updated_at',
       'album_art_key', 'artist_id', 'album_id',
     ],

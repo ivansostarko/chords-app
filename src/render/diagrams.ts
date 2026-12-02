@@ -3,6 +3,7 @@
  * The chord database (~230 KB) is lazy-loaded the first time diagrams are shown.
  */
 import { esc } from '../ui/dom';
+import type { SongInstrument } from '../../shared/types';
 
 interface DbPosition {
   frets: number[];
@@ -62,8 +63,8 @@ const CHORD_INTERVALS: Record<string, number[]> = {
   madd9: [0, 2, 3, 7], '69': [0, 2, 4, 7, 9], mmaj7: [0, 3, 7, 11],
 };
 
-function tuningNotes(tuning: string): { instrument: 'guitar' | 'ukulele'; notes: number[] } | null {
-  const instrument = /ukulele/i.test(tuning) ? 'ukulele' : 'guitar';
+function tuningNotes(tuning: string, selectedInstrument?: SongInstrument): { instrument: SongInstrument; notes: number[] } | null {
+  const instrument = selectedInstrument ?? (/ukulele/i.test(tuning) ? 'ukulele' : 'guitar');
   const source = tuning.match(/\(([^)]*)\)/)?.[1] ?? tuning;
   const tokens = source.match(/[A-G](?:#|b)?/gi) ?? [];
   const notes = tokens.map((token) => NOTE[token[0]!.toUpperCase() + token.slice(1)]).filter((n) => n !== undefined);
@@ -116,12 +117,16 @@ function generatedPositions(root: number, intervals: number[], tuning: number[],
     });
 }
 
-export async function findVoicing(name: string, tuning = 'Standard (E A D G B E)'): Promise<Voicing | null> {
+export async function findVoicing(
+  name: string,
+  tuning = 'Standard (E A D G B E)',
+  instrument?: SongInstrument,
+): Promise<Voicing | null> {
   const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(name.replace('♯', '#').replace('♭', 'b'));
   if (!m) return null;
   const key = DB_KEY[m[1]! + m[2]!];
   if (!key) return null;
-  const parsedTuning = tuningNotes(tuning);
+  const parsedTuning = tuningNotes(tuning, instrument);
   const rawSuffix = m[3] ?? '';
   const suffix = SUFFIX_ALIASES[rawSuffix] ?? rawSuffix;
   const bass = m[4];
@@ -141,8 +146,8 @@ export async function findVoicing(name: string, tuning = 'Standard (E A D G B E)
     return positions.length ? { name, positions, strings: parsedTuning.notes.length } : null;
   }
 
-  const instrument = parsedTuning?.instrument ?? 'guitar';
-  const db = await loadDb(instrument);
+  const resolvedInstrument = parsedTuning?.instrument ?? 'guitar';
+  const db = await loadDb(resolvedInstrument);
   const list = db.chords[key];
   if (!list) return null;
   let found: DbChord | undefined;
@@ -150,7 +155,7 @@ export async function findVoicing(name: string, tuning = 'Standard (E A D G B E)
   if (bass && suffix === 'minor') found = list.find((c) => c.suffix === `m/${bass}`);
   found ??= list.find((c) => c.suffix === suffix);
   if (!found) return null;
-  return { name, positions: found.positions, strings: instrument === 'ukulele' ? 4 : 6 };
+  return { name, positions: found.positions, strings: resolvedInstrument === 'ukulele' ? 4 : 6 };
 }
 
 export interface DiagramColors {
@@ -161,10 +166,16 @@ export interface DiagramColors {
 }
 
 /** Renders diagrams for `chords` into `container`. Click a diagram to cycle voicings. */
-export async function renderDiagrams(container: HTMLElement, chords: string[], colors: DiagramColors, tuning?: string): Promise<void> {
+export async function renderDiagrams(
+  container: HTMLElement,
+  chords: string[],
+  colors: DiagramColors,
+  tuning?: string,
+  instrument?: SongInstrument,
+): Promise<void> {
   const { SVGuitarChord } = await import('svguitar');
   container.innerHTML = '';
-  const voicings = await Promise.all(chords.map((c) => findVoicing(c, tuning)));
+  const voicings = await Promise.all(chords.map((c) => findVoicing(c, tuning, instrument)));
 
   chords.forEach((name, i) => {
     const v = voicings[i];

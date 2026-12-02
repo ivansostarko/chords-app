@@ -1,5 +1,5 @@
 import { ChordProFormatter, ChordsOverWordsParser, UltimateGuitarParser } from 'chordsheetjs';
-import type { AlbumSummary, ContentFormat, Post, PostInput, PostRevision } from '../../../shared/types';
+import type { AlbumSummary, ContentFormat, Post, PostInput, PostRevision, SongInstrument } from '../../../shared/types';
 import { slugify } from '../../../shared/slug';
 import { api, ApiError } from '../../api';
 import { importGuitarPro } from '../../render/alphatab';
@@ -15,9 +15,11 @@ import { adminLayout, handleAdminError, requireAuth } from './shell';
 
 const KEYS = ['', 'C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B',
   'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
-const TUNINGS = ['Standard (E A D G B E)', 'Drop D (D A D G B E)', 'Half step down (Eb Ab Db Gb Bb Eb)',
-  'Full step down (D G C F A D)', 'Open G (D G D G B D)', 'Open D (D A D F# A D)', 'DADGAD (D A D G A D)',
-  'Ukulele (G C E A)'];
+const TUNINGS: Record<SongInstrument, string[]> = {
+  guitar: ['Standard (E A D G B E)', 'Drop D (D A D G B E)', 'Half step down (Eb Ab Db Gb Bb Eb)',
+    'Full step down (D G C F A D)', 'Open G (D G D G B D)', 'Open D (D A D F# A D)', 'DADGAD (D A D G A D)'],
+  ukulele: ['Ukulele (G C E A)', 'Ukulele (A D F# B)'],
+};
 
 const SNIPPETS: Record<string, { label: string; text: string; cursor?: number }> = {
   verse: { label: 'Verse', text: '{start_of_verse: Verse 1}\n\n{end_of_verse}\n', cursor: 26 },
@@ -54,6 +56,7 @@ function editorForm(
   artists: { id: number; artist: string }[],
   albums: AlbumSummary[],
 ) {
+  const instrument = p.instrument ?? (/ukulele/i.test(p.tuning ?? '') ? 'ukulele' : 'guitar');
   const opt = (v: string, cur: string | undefined, label = v) => html`<option value="${v}" ${v === (cur ?? '') ? 'selected' : ''}>${label}</option>`;
   return html`
     <form class="editor" id="editor" novalidate>
@@ -112,7 +115,11 @@ function editorForm(
             <div class="field-grid">
               <label class="field"><span>Key</span><select name="song_key">${KEYS.map((k) => opt(k, p.song_key, k || '—'))}</select></label>
               <label class="field"><span>Capo</span><select name="capo">${Array.from({ length: 13 }, (_, i) => opt(String(i), String(p.capo ?? 0), i ? `Fret ${i}` : 'No capo'))}</select></label>
-              <label class="field"><span>Tuning</span><input name="tuning" value="${p.tuning ?? TUNINGS[0]}" list="tuning-list" maxlength="80" /><datalist id="tuning-list">${TUNINGS.map((t) => html`<option value="${t}"></option>`)}</datalist></label>
+              <label class="field"><span>Instrument</span><select name="instrument">
+                <option value="guitar" ${instrument === 'guitar' ? 'selected' : ''}>Guitar</option>
+                <option value="ukulele" ${instrument === 'ukulele' ? 'selected' : ''}>Ukulele</option>
+              </select><small class="muted">Sets the instrument used for chord diagrams.</small></label>
+              <label class="field"><span>Tuning</span><input name="tuning" value="${p.tuning ?? TUNINGS[instrument][0]}" list="tuning-list" maxlength="80" /><datalist id="tuning-list">${TUNINGS[instrument].map((t) => html`<option value="${t}"></option>`)}</datalist></label>
               <label class="field span-2"><span>Song artwork (legacy)</span><input type="hidden" name="album_art_key" value="${p.album_art_key ?? ''}" />
                 <input type="file" data-act="album-art" accept="image/jpeg,image/png,image/webp,image/avif" />
                 <small class="muted">JPEG, PNG, WebP or AVIF; maximum 5 MB.</small>
@@ -191,6 +198,7 @@ export function editorView(): View {
           album_art_key: s('album_art_key'),
           content: s('content'),
           content_format: s('content_format') as ContentFormat,
+          instrument: s('instrument') as SongInstrument,
           song_key: s('song_key'),
           capo: Number(s('capo')),
           tuning: s('tuning'),
@@ -234,6 +242,15 @@ export function editorView(): View {
         }
         if ([...albumSelect.options].some((option) => option.value === selectedAlbumId)) albumSelect.value = selectedAlbumId;
         else albumSelect.value = '';
+        paintSoon();
+      });
+      f('instrument').addEventListener('change', () => {
+        const instrument = f('instrument').value as SongInstrument;
+        const tuning = f('tuning');
+        const datalist = $('#tuning-list', form)!;
+        datalist.replaceChildren(...TUNINGS[instrument].map((value) => new Option(value, value)));
+        if (instrument === 'ukulele' && !/ukulele/i.test(tuning.value)) tuning.value = TUNINGS.ukulele[0]!;
+        if (instrument === 'guitar' && /ukulele/i.test(tuning.value)) tuning.value = TUNINGS.guitar[0]!;
         paintSoon();
       });
 
