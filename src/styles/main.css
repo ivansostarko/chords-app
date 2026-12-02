@@ -1661,6 +1661,11 @@ body.is-admin .site-footer {
 .login-card .muted {
   margin: 0 0 6px;
 }
+.turnstile-widget {
+  display: flex;
+  justify-content: center;
+  min-height: 65px;
+}
 
 /* ---------- Admin ---------- */
 .admin {

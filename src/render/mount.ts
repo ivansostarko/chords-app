@@ -20,6 +20,10 @@ export function mountSheet(
 ): MountedSheet {
   const result = renderSheet(content, format, opts.semitones ?? 0, opts.targetKey ?? '');
   el.innerHTML = result.html;
+  el.querySelectorAll<HTMLElement>('.chord').forEach((chord) => {
+    const symbol = chord.textContent?.trim();
+    if (symbol) chord.title = symbol;
+  });
   const tabs: TabInstance[] = [];
   let destroyed = false;
 

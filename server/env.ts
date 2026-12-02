@@ -11,6 +11,8 @@ export interface Env {
   ADMIN_PASSWORD?: string;
   SESSION_SECRET?: string;
   SESSION_TTL_HOURS?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   SITE_NAME?: string;
   SITE_DESCRIPTION?: string;
   SITE_URL?: string;
@@ -31,5 +33,7 @@ export function siteInfo(env: Env, request?: Request): SiteInfo {
     url: (env.SITE_URL || fallbackUrl).replace(/\/+$/, ''),
     google_analytics_id: '',
     microsoft_clarity_id: '',
+    turnstile_site_key:
+      env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim() ? env.TURNSTILE_SITE_KEY.trim() : '',
   };
 }

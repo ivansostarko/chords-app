@@ -83,7 +83,12 @@ export const api = {
 
   auth: {
     me: () => request<{ username: string }>('GET', '/api/auth/me'),
-    login: (username: string, password: string) => request<{ username: string }>('POST', '/api/auth/login', { username, password }),
+    login: (username: string, password: string, turnstileToken = '') =>
+      request<{ username: string }>('POST', '/api/auth/login', {
+        username,
+        password,
+        turnstile_token: turnstileToken,
+      }),
     logout: () => request<{ ok: boolean }>('POST', '/api/auth/logout', {}),
   },
 

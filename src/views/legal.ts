@@ -26,6 +26,7 @@ export function legalView(page: LegalPage): View {
                 <li><strong>Songbook content:</strong> song titles, artist names, chords, lyrics, tabs, notes, tags, and album art added by the administrator.</li>
                 <li><strong>Administrator account:</strong> the username and password verification data needed to protect the admin area. Passwords are not stored as plain text.</li>
                 <li><strong>Security and hosting data:</strong> Cloudflare may process IP addresses, request details, and technical logs to deliver and protect the service.</li>
+                <li><strong>Login security:</strong> if enabled, Cloudflare Turnstile processes challenge data and the request IP when someone signs in to the admin area, to help distinguish people from automated traffic.</li>
                 <li><strong>Essential storage:</strong> a signed session cookie is used for administrator login. Theme, interface preferences, and your analytics choice may be stored in this browser.</li>
               </ul>
               <h2>Optional analytics</h2>

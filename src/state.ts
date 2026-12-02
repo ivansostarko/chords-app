@@ -7,4 +7,5 @@ export const site: SiteInfo = {
   url: location.origin,
   google_analytics_id: '',
   microsoft_clarity_id: '',
+  turnstile_site_key: '',
 };

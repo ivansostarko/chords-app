@@ -19,6 +19,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 
 **For readers**
 - 🎼 **Chords over lyrics** rendered by [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) — ChordPro, "chords over words" and Ultimate-Guitar formats
+- 💬 Chord symbols show their name on hover
 - 🔁 **Key-aware transposition** (G +3 → Bb, not A#), remembered per song
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
@@ -31,7 +32,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 📄 Public privacy policy and terms of use
 
 **For you (admin)**
-- 🔐 Password login (Argon2id hash in env vars, signed HttpOnly cookie, rate-limited)
+- 🔐 Password login (Argon2id hash, signed HttpOnly cookie, rate-limited, Cloudflare Turnstile verification)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
 - 🗂 Artist index · drafts & publishing · featured songs · view counts
 - 🖼 Album-art uploads to private R2 storage, served through the app
@@ -119,11 +120,15 @@ Wrangler reads `.env` in local development. In production, set them in **Cloudfl
 | `ADMIN_PASSWORD` | local only | Plain password fallback for local dev; ignored when a hash is set. **Never use in production.** |
 | `SESSION_SECRET` | **yes** | ≥ 32 random chars; signs session cookies. Rotating it logs everyone out. |
 | `SESSION_TTL_HOURS` | no (168) | Session lifetime |
+| `TURNSTILE_SITE_KEY` | yes in production | Public Cloudflare Turnstile widget key |
+| `TURNSTILE_SECRET_KEY` | yes in production | Private key used to verify login challenges; mark as *Secret* |
 | `SITE_NAME` | no | Shown in header, titles, RSS |
 | `SITE_DESCRIPTION` | no | Tagline + meta description |
 | `SITE_URL` | no | Canonical URL used in sitemap/RSS/OG, e.g. `https://chords.sostarko.me` |
 
 Existing PBKDF2 hashes are not accepted. When upgrading, generate a new Argon2id hash and replace the `ADMIN_PASSWORD_HASH` secret in Cloudflare.
+
+Configure both Turnstile keys to enable the login challenge; do not configure only one. The site key is public, while `TURNSTILE_SECRET_KEY` must remain a secret. Login tokens are verified server-side against the requesting hostname and the `admin_login` action. Leave both unset only for local development without Turnstile.
 
 Non-secret defaults live in `wrangler.toml` under `[vars]`; `.env` / dashboard values override them.
 
@@ -162,9 +167,10 @@ The D1 binding is read from `wrangler.toml`. Every push to `main` deploys; PRs g
 ```bash
 npx wrangler pages secret put ADMIN_PASSWORD_HASH
 npx wrangler pages secret put SESSION_SECRET
+npx wrangler pages secret put TURNSTILE_SECRET_KEY
 ```
 
-Set `SITE_URL=https://chords.sostarko.me` too.
+Set `TURNSTILE_SITE_KEY` as a non-secret Pages variable and `SITE_URL=https://chords.sostarko.me` too.
 
 ### 4. Custom domain
 

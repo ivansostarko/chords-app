@@ -122,6 +122,7 @@ export interface SiteInfo {
   url: string;
   google_analytics_id: string;
   microsoft_clarity_id: string;
+  turnstile_site_key: string;
 }
 
 export interface TrackingSettings {
