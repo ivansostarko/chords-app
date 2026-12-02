@@ -25,7 +25,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎸 Choose Guitar or Ukulele for each song; chord diagrams use that instrument's voicings
 - 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
-- ⭐ Anonymous star ratings and nickname-based comments on each song
+- ⭐ Anonymous star ratings and nickname-based comments on each song; comment submissions are protected by Turnstile
 - 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
 - ⌨️ Keyboard shortcuts: `[` `]` transpose · `-` `=` size · `s` scroll · `d` diagrams · `c` columns · `/` search
 - 🌗 Dark ("stage") and light ("paper") themes, responsive hamburger navigation and a top route loader
@@ -128,14 +128,14 @@ Wrangler reads `.env` in local development. In production, set them in **Cloudfl
 | `SESSION_SECRET` | **yes** | ≥ 32 random chars; signs session cookies. Rotating it logs everyone out. |
 | `SESSION_TTL_HOURS` | no (168) | Session lifetime |
 | `TURNSTILE_SITE_KEY` | yes in production | Public Cloudflare Turnstile widget key |
-| `TURNSTILE_SECRET_KEY` | yes in production | Private key used to verify login challenges; mark as *Secret* |
+| `TURNSTILE_SECRET_KEY` | yes in production | Private key used to verify login and comment challenges; mark as *Secret* |
 | `SITE_NAME` | no | Shown in header, titles, RSS |
 | `SITE_DESCRIPTION` | no | Tagline + meta description |
 | `SITE_URL` | no | Canonical URL used in sitemap/RSS/OG, e.g. `https://chords.sostarko.me` |
 
 Existing PBKDF2 hashes are not accepted. When upgrading, generate a new Argon2id hash and replace the `ADMIN_PASSWORD_HASH` secret in Cloudflare.
 
-Configure both Turnstile keys to enable the login challenge; do not configure only one. The site key is public, while `TURNSTILE_SECRET_KEY` must remain a secret. Login tokens are verified server-side against the requesting hostname and the `admin_login` action. Leave both unset only for local development without Turnstile.
+Configure both Turnstile keys to enable login and comment challenges; do not configure only one. The site key is public, while `TURNSTILE_SECRET_KEY` must remain a secret. Tokens are verified server-side against the requesting hostname and their action (`admin_login` or `song_comment`). Leave both unset only for local development without Turnstile.
 
 Non-secret defaults live in `wrangler.toml` under `[vars]`; `.env` / dashboard values override them.
 
@@ -255,7 +255,7 @@ All responses are JSON. Admin routes require the session cookie.
 | GET | `/api/categories` | Legacy category API (retained for existing data) |
 | GET | `/api/posts?q=&category=&tag=&artist=&featured=1&sort=recent\|title\|popular&page=&pageSize=` | Published songs (paginated) |
 | GET | `/api/posts/:slug` | One published song |
-| GET/POST | `/api/posts/:slug/feedback` | Read song ratings/comments; submit a rating or comment |
+| GET/POST | `/api/posts/:slug/feedback` | Read song ratings/comments; submit a rating or a Turnstile-verified comment |
 | POST | `/api/views/:slug` | Count a view |
 | GET | `/api/tags`, `/api/artists` | Tag / artist indexes |
 | POST | `/api/auth/login` · `/api/auth/logout` | `{username, password}` |

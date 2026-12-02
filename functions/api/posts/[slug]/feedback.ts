@@ -9,6 +9,7 @@ import {
   saveSongRating,
 } from '../../../../server/repo';
 import { validateSongComment, validateSongRating } from '../../../../server/validate';
+import { verifyTurnstile } from '../../../../server/turnstile';
 
 const RATING_WINDOW_SECONDS = 60 * 60;
 const COMMENT_WINDOW_SECONDS = 10 * 60;
@@ -60,6 +61,23 @@ export const onRequestPost: Handler = handle(async ({ env, params, request }) =>
       3,
     );
     if (!allowed) throw new HttpError(429, 'Too many comments. Please try again in 10 minutes.');
+    const siteKey = env.TURNSTILE_SITE_KEY?.trim() ?? '';
+    const secretKey = env.TURNSTILE_SECRET_KEY?.trim() ?? '';
+    if (Boolean(siteKey) !== Boolean(secretKey)) {
+      throw new HttpError(503, 'Turnstile is misconfigured. Configure both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY.');
+    }
+    if (siteKey) {
+      const token = 'turnstile_token' in input && typeof input.turnstile_token === 'string'
+        ? input.turnstile_token.trim()
+        : '';
+      if (
+        !token ||
+        token.length > 2048 ||
+        !(await verifyTurnstile(token, secretKey, clientIp(request), new URL(request.url).hostname, 'song_comment'))
+      ) {
+        throw new HttpError(403, 'Security verification failed. Complete the challenge and try again.');
+      }
+    }
     const comment = await createSongComment(env.DB, post.id, nickname, content);
     const feedback = await getSongFeedback(env.DB, post.id);
     return json({ type: 'comment', comment, feedback }, { status: 201 });

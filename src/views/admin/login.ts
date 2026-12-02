@@ -4,56 +4,8 @@ import { site } from '../../state';
 import { setTitle } from '../../ui/components';
 import { $, html, setHTML } from '../../ui/dom';
 import { icon } from '../../ui/icons';
+import { loadTurnstile } from '../../ui/turnstile';
 import { setUser } from './shell';
-
-interface Turnstile {
-  render(
-    container: HTMLElement,
-    options: {
-      sitekey: string;
-      action: string;
-      theme: 'auto';
-      callback: (token: string) => void;
-      'error-callback': () => void;
-      'expired-callback': () => void;
-    },
-  ): string;
-  reset(widgetId: string): void;
-  remove(widgetId: string): void;
-}
-
-declare global {
-  interface Window {
-    turnstile?: Turnstile;
-  }
-}
-
-let turnstilePromise: Promise<Turnstile> | null = null;
-
-function loadTurnstile(): Promise<Turnstile> {
-  if (window.turnstile) return Promise.resolve(window.turnstile);
-  if (!turnstilePromise) {
-    turnstilePromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      script.async = true;
-      script.defer = true;
-      script.onload = () => {
-        if (window.turnstile) resolve(window.turnstile);
-        else {
-          turnstilePromise = null;
-          reject(new Error('Turnstile API did not initialize'));
-        }
-      };
-      script.onerror = () => {
-        turnstilePromise = null;
-        reject(new Error('Turnstile API could not be loaded'));
-      };
-      document.head.append(script);
-    });
-  }
-  return turnstilePromise;
-}
 
 export function loginView(): View {
   let turnstileToken = '';

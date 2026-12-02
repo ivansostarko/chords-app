@@ -88,7 +88,7 @@ export const api = {
       rating,
       voter_id,
     }),
-  commentSong: (slug: string, nickname: string, content: string) =>
+  commentSong: (slug: string, nickname: string, content: string, turnstileToken = '') =>
     request<{ type: 'comment'; comment: SongComment; feedback: SongFeedback }>(
       'POST',
       `/api/posts/${encodeURIComponent(slug)}/feedback`,
@@ -96,6 +96,7 @@ export const api = {
       type: 'comment',
       nickname,
       content,
+      turnstile_token: turnstileToken,
       },
     ),
   view: (slug: string) => request<{ ok: boolean }>('POST', `/api/views/${encodeURIComponent(slug)}`),

@@ -37,6 +37,14 @@ describe('verifyTurnstile', () => {
     await expect(verifyTurnstile('token', 'secret', 'local', 'example.com')).resolves.toBe(false);
   });
 
+  it('accepts a configured comment action', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async () => Response.json({ success: true, hostname: 'example.com', action: 'song_comment' }),
+    );
+    await expect(verifyTurnstile('token', 'secret', 'local', 'example.com', 'song_comment')).resolves.toBe(true);
+  });
+
   it('reports an upstream failure explicitly', async () => {
     vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }));
     await expect(verifyTurnstile('token', 'secret', 'local', 'example.com')).rejects.toMatchObject({

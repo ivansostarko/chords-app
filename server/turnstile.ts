@@ -2,7 +2,13 @@ import { HttpError } from './http';
 
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
-export async function verifyTurnstile(token: string, secret: string, ip: string, hostname: string): Promise<boolean> {
+export async function verifyTurnstile(
+  token: string,
+  secret: string,
+  ip: string,
+  hostname: string,
+  action = 'admin_login',
+): Promise<boolean> {
   let response: Response;
   try {
     response = await fetch(VERIFY_URL, {
@@ -32,5 +38,5 @@ export async function verifyTurnstile(token: string, secret: string, ip: string,
   }
 
   const data = result as Record<string, unknown>;
-  return data.success === true && data.hostname === hostname && data.action === 'admin_login';
+  return data.success === true && data.hostname === hostname && data.action === action;
 }

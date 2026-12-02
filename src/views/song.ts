@@ -8,6 +8,7 @@ import { site } from '../state';
 import { DIFFICULTY_LABEL, setTitle } from '../ui/components';
 import { $, $$, formatDate, html, setHTML, store } from '../ui/dom';
 import { icon } from '../ui/icons';
+import { loadTurnstile } from '../ui/turnstile';
 import { toast } from '../ui/toast';
 
 interface Prefs {
@@ -55,6 +56,7 @@ export function songView(): View {
   let scrollRaf = 0;
   let closeChordTooltip = () => {};
   let feedbackActive = true;
+  let commentTurnstileWidgetId = '';
   const cleanups: (() => void)[] = [];
 
   const stopScroll = () => {
@@ -66,6 +68,8 @@ export function songView(): View {
   return {
     destroy() {
       feedbackActive = false;
+      if (commentTurnstileWidgetId) window.turnstile?.remove(commentTurnstileWidgetId);
+      commentTurnstileWidgetId = '';
       sheet?.destroy();
       stopScroll();
       closeChordTooltip();
@@ -196,6 +200,7 @@ export function songView(): View {
                     <label for="comment-content">Comment</label>
                     <textarea id="comment-content" name="content" rows="4" maxlength="2000" required></textarea>
                   </div>
+                  ${site.turnstile_site_key ? html`<div class="turnstile-widget" data-comment-turnstile></div>` : ''}
                   <button class="btn btn-primary" type="submit">Post comment</button>
                 </form>
                 <p class="feedback-status" data-comment-status role="status" aria-live="polite"></p>
@@ -277,9 +282,47 @@ export function songView(): View {
         }
       };
       const commentForm = $('[data-comment-form]', feedbackSection) as HTMLFormElement;
+      let commentTurnstileToken = '';
+      if (site.turnstile_site_key) {
+        const container = $('[data-comment-turnstile]', commentForm)!;
+        void loadTurnstile()
+          .then((turnstile) => {
+            if (!feedbackActive || !container.isConnected) return;
+            commentTurnstileWidgetId = turnstile.render(container, {
+              sitekey: site.turnstile_site_key,
+              action: 'song_comment',
+              theme: 'auto',
+              callback: (token) => {
+                commentTurnstileToken = token;
+                if (commentStatus.textContent === 'Complete the security check before posting.') {
+                  commentStatus.textContent = '';
+                }
+              },
+              'error-callback': () => {
+                commentTurnstileToken = '';
+                commentStatus.textContent = 'Security verification could not complete. Please try again.';
+              },
+              'expired-callback': () => {
+                commentTurnstileToken = '';
+                commentStatus.textContent = 'Security verification expired. Please complete it again.';
+              },
+            });
+          })
+          .catch(() => {
+            if (feedbackActive) commentStatus.textContent = 'Unable to load the security check. Refresh and try again.';
+          });
+      }
       const onCommentSubmit = async (event: SubmitEvent) => {
         event.preventDefault();
         const submit = $('button[type="submit"]', commentForm) as HTMLButtonElement;
+        if (site.turnstile_site_key && !commentTurnstileWidgetId) {
+          commentStatus.textContent = 'Unable to load the security check. Refresh and try again.';
+          return;
+        }
+        if (site.turnstile_site_key && !commentTurnstileToken) {
+          commentStatus.textContent = 'Complete the security check before posting.';
+          return;
+        }
         const values = new FormData(commentForm);
         submit.disabled = true;
         commentStatus.textContent = '';
@@ -288,6 +331,7 @@ export function songView(): View {
             p.slug,
             String(values.get('nickname') ?? ''),
             String(values.get('content') ?? ''),
+            commentTurnstileToken,
           );
           if (!feedbackActive) return;
           feedbackRevision++;
@@ -299,6 +343,10 @@ export function songView(): View {
         } catch (error) {
           if (feedbackActive) commentStatus.textContent = error instanceof Error ? error.message : 'Could not post comment.';
         } finally {
+          if (site.turnstile_site_key) {
+            commentTurnstileToken = '';
+            if (commentTurnstileWidgetId) window.turnstile?.reset(commentTurnstileWidgetId);
+          }
           submit.disabled = false;
         }
       };
