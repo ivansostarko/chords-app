@@ -14,10 +14,16 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Chords" />
+    <link rel="apple-touch-icon" href="/pwa-192.svg" />
     <script src="/theme-init.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#app">Skip to content</a>
+    <div id="top-loader" class="top-loader" role="progressbar" aria-label="Page loading" aria-valuemin="0" aria-valuemax="100" hidden>
+      <span></span>
+    </div>
     <header id="site-header" class="site-header"></header>
     <main id="app" tabindex="-1"></main>
     <footer id="site-footer" class="site-footer"></footer>

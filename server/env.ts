@@ -5,6 +5,7 @@ export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   ALBUM_ART?: R2Bucket;
+  BACKUPS?: R2Bucket;
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD_HASH?: string;
   /** Local development only — ignored when ADMIN_PASSWORD_HASH is set. */

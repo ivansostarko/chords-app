@@ -1,4 +1,5 @@
 import { api, ApiError } from '../../api';
+import type { BackupSummary } from '../../../shared/types';
 import type { View } from '../../router';
 import { site } from '../../state';
 import { setTitle } from '../../ui/components';
@@ -13,6 +14,14 @@ export function adminSettingsView(): View {
       setTitle('Settings', site.name);
       const main = adminLayout(outlet, '/admin/settings', html`<div class="admin-loading">Loading…</div>`);
       const settings = await api.admin.settings().catch(handleAdminError);
+      let backups: BackupSummary[] = [];
+      let backupError = '';
+      try {
+        backups = await api.admin.backups();
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) handleAdminError(error);
+        backupError = error instanceof Error ? error.message : 'Backup storage is unavailable';
+      }
       setHTML(
         main,
         html`<header class="admin-head"><div><h1>Settings</h1><p class="muted">Configure optional site analytics.</p></div></header>
@@ -33,8 +42,58 @@ export function adminSettingsView(): View {
               <p class="muted small">Visitors can accept or reject analytics on the public site. Update the <a href="/privacy-policy">privacy policy</a> if your use of tracking changes.</p>
               <button type="submit" class="btn btn-primary">Save settings</button>
             </form>
+          </section>
+          <section class="panel settings-panel backup-panel">
+            <h2>Database backups</h2>
+            <p class="muted">Backups include database records and album cover images and are saved to private R2 storage. Restoring replaces the current database contents.</p>
+            <button type="button" class="btn btn-primary" data-act="create-backup">Create backup now</button>
+            <div id="backup-content">${backupContent(backups, backupError)}</div>
           </section>`,
       );
+      const refreshBackups = (items: BackupSummary[], error = '') => {
+        backups = items;
+        backupError = error;
+        setHTML($('#backup-content', main)!, backupContent(backups, backupError));
+      };
+      main.addEventListener('click', async (event) => {
+        const button = (event.target as Element).closest<HTMLButtonElement>('[data-act="create-backup"], [data-act="restore-backup"]');
+        if (!button) return;
+        if (button.dataset.act === 'restore-backup') {
+          const confirmation = window.prompt('Restoring replaces all current database data. Type RESTORE to continue:');
+          if (confirmation !== 'RESTORE') return;
+          button.disabled = true;
+          try {
+            await api.admin.restoreBackup(button.dataset.backupId!);
+            toast('Backup restored. Reloading…', 'ok');
+            window.location.reload();
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) handleAdminError(error);
+            toast(error instanceof Error ? error.message : 'Could not restore backup', 'error');
+          } finally {
+            button.disabled = false;
+          }
+          return;
+        }
+        button.disabled = true;
+        try {
+          const previousBackups = backups;
+          const created = await api.admin.createBackup();
+          refreshBackups([created, ...previousBackups]);
+          toast('Backup created in R2', 'ok');
+          try {
+            refreshBackups(await api.admin.backups());
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) handleAdminError(error);
+            refreshBackups([created, ...previousBackups], error instanceof Error ? `Backup created, but refreshing the list failed: ${error.message}` : 'Backup created, but list refresh failed.');
+          }
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) handleAdminError(error);
+          refreshBackups(backups, error instanceof Error ? error.message : 'Could not create backup');
+          toast(error instanceof Error ? error.message : 'Could not create backup', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      });
       $('#tracking-settings', main)!.addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = event.target as HTMLFormElement;
@@ -64,4 +123,13 @@ export function adminSettingsView(): View {
       });
     },
   };
+}
+
+function backupContent(backups: BackupSummary[], error: string) {
+  if (error) return html`<p class="field-error" role="alert">${error}</p>`;
+  if (!backups.length) return html`<p class="muted small">No backups have been created yet.</p>`;
+  return html`<ul class="backup-list">${backups.map((backup) => html`<li>
+    <div><strong>${new Date(backup.created_at).toLocaleString()}</strong><small class="muted">${(backup.size / 1024 / 1024).toFixed(2)} MB</small></div>
+    <button type="button" class="btn btn-ghost" data-act="restore-backup" data-backup-id="${backup.id}">Restore</button>
+  </li>`)}</ul>`;
 }

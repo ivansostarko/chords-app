@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeTags, slugify } from '../shared/slug';
 import { HttpError } from '../server/http';
 import { plainLyrics } from '../server/seo';
-import { validateCategory, validatePost, validateSetlist, validateTrackingSettings } from '../server/validate';
+import { validateAlbum, validateArtist, validateCategory, validatePost, validateSetlist, validateTrackingSettings } from '../server/validate';
 import { toFts5Query } from '../shared/search';
 
 describe('slugify', () => {
@@ -46,6 +46,31 @@ describe('validateCategory', () => {
   it('requires a hex colour', () => {
     expect(() => validateCategory({ name: 'X', color: 'red' })).toThrow(HttpError);
     expect(validateCategory({ name: 'Blues Rock' }).slug).toBe('blues-rock');
+  });
+});
+
+describe('album relationships', () => {
+  it('validates artist names and generates album slugs', () => {
+    expect(validateArtist({ name: 'The Example Band' })).toBe('The Example Band');
+    expect(validateAlbum({ title: 'Live & Loud', artist_id: 3, release_year: 2020 })).toMatchObject({
+      slug: 'live-and-loud',
+      artist_id: 3,
+      release_year: 2020,
+      cover_art_key: '',
+    });
+  });
+
+  it('rejects invalid artist references, years, and cover keys', () => {
+    expect(() => validateAlbum({ title: 'Album', artist_id: 0, release_year: 1700, cover_art_key: 'cover.jpg' })).toThrow(HttpError);
+  });
+
+  it('accepts explicit artist and album references for a song', () => {
+    expect(validatePost({ title: 'Track', artist: 'Band', artist_id: 2, album_id: 7 })).toMatchObject({
+      artist: 'Band',
+      artist_id: 2,
+      album_id: 7,
+    });
+    expect(() => validatePost({ title: 'Track', album_id: 7 })).toThrow(HttpError);
   });
 });
 

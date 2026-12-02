@@ -1,5 +1,5 @@
 import { ChordProFormatter, ChordsOverWordsParser, UltimateGuitarParser } from 'chordsheetjs';
-import type { ContentFormat, Post, PostInput, PostRevision } from '../../../shared/types';
+import type { AlbumSummary, ContentFormat, Post, PostInput, PostRevision } from '../../../shared/types';
 import { slugify } from '../../../shared/slug';
 import { api, ApiError } from '../../api';
 import { importGuitarPro } from '../../render/alphatab';
@@ -48,7 +48,12 @@ const HELP = html`
     </div>
   </details>`;
 
-function editorForm(p: Partial<Post>, revisions: PostRevision[]) {
+function editorForm(
+  p: Partial<Post>,
+  revisions: PostRevision[],
+  artists: { id: number; artist: string }[],
+  albums: AlbumSummary[],
+) {
   const opt = (v: string, cur: string | undefined, label = v) => html`<option value="${v}" ${v === (cur ?? '') ? 'selected' : ''}>${label}</option>`;
   return html`
     <form class="editor" id="editor" novalidate>
@@ -73,7 +78,12 @@ function editorForm(p: Partial<Post>, revisions: PostRevision[]) {
         <section class="editor-pane pane-edit">
           <div class="field-grid">
             <label class="field span-2"><span>Title *</span><input name="title" value="${p.title ?? ''}" required maxlength="160" /><em class="field-error" data-for="title"></em></label>
-            <label class="field"><span>Artist</span><input name="artist" value="${p.artist ?? ''}" maxlength="120" list="artist-list" /><datalist id="artist-list"></datalist></label>
+            <label class="field"><span>Artist</span><select name="artist_id"><option value="">No artist</option>
+              ${artists.map((artist) => html`<option value="${artist.id}" ${p.artist_id === artist.id ? 'selected' : ''}>${artist.artist}</option>`)}
+            </select><em class="field-error" data-for="artist_id"></em><small class="muted"><a href="/admin/artists">Manage artists</a></small></label>
+            <label class="field"><span>Album</span><select name="album_id"><option value="">No album</option>
+              ${albums.filter((album) => album.artist_id === p.artist_id).map((album) => html`<option value="${album.id}" data-artist-id="${album.artist_id}" ${p.album_id === album.id ? 'selected' : ''}>${album.title}</option>`)}
+            </select><em class="field-error" data-for="album_id"></em><small class="muted"><a href="/admin/albums">Manage albums</a></small></label>
             <input type="hidden" name="category_id" value="${p.category_id ?? ''}" />
           </div>
 
@@ -103,7 +113,7 @@ function editorForm(p: Partial<Post>, revisions: PostRevision[]) {
               <label class="field"><span>Key</span><select name="song_key">${KEYS.map((k) => opt(k, p.song_key, k || '—'))}</select></label>
               <label class="field"><span>Capo</span><select name="capo">${Array.from({ length: 13 }, (_, i) => opt(String(i), String(p.capo ?? 0), i ? `Fret ${i}` : 'No capo'))}</select></label>
               <label class="field"><span>Tuning</span><input name="tuning" value="${p.tuning ?? TUNINGS[0]}" list="tuning-list" maxlength="80" /><datalist id="tuning-list">${TUNINGS.map((t) => html`<option value="${t}"></option>`)}</datalist></label>
-              <label class="field span-2"><span>Album art</span><input type="hidden" name="album_art_key" value="${p.album_art_key ?? ''}" />
+              <label class="field span-2"><span>Song artwork (legacy)</span><input type="hidden" name="album_art_key" value="${p.album_art_key ?? ''}" />
                 <input type="file" data-act="album-art" accept="image/jpeg,image/png,image/webp,image/avif" />
                 <small class="muted">JPEG, PNG, WebP or AVIF; maximum 5 MB.</small>
                 <span id="album-art-preview">${p.album_art_key ? html`<img class="album-art-preview" src="/media/${p.album_art_key}" alt="Album art preview" />` : ''}</span>
@@ -154,26 +164,28 @@ export function editorView(): View {
       if (!(await requireAuth())) return;
       const id = ctx.params.id && ctx.params.id !== 'new' ? Number(ctx.params.id) : null;
       const main = adminLayout(outlet, '/admin/posts', html`<div class="admin-loading">Loading…</div>`);
-      const [post, artists, revisions] = await Promise.all([
+      const [post, artists, albums, revisions] = await Promise.all([
         id ? api.admin.post(id) : Promise.resolve<Partial<Post>>({ status: 'draft', content_format: 'chordpro', capo: 0 }),
-        api.artists().catch(() => []),
+        api.admin.artists(),
+        api.admin.albums(),
         id ? api.admin.revisions(id) : Promise.resolve([] as PostRevision[]),
       ]).catch(handleAdminError);
       setTitle(id ? `Edit: ${post.title}` : 'New song', site.name);
       main.classList.add('admin-main--editor');
-      setHTML(main, editorForm(post, revisions));
+      setHTML(main, editorForm(post, revisions, artists, albums));
 
       const form = $('#editor', main) as HTMLFormElement;
       const f = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
       const content = f('content') as unknown as HTMLTextAreaElement;
-      $('#artist-list', main)!.innerHTML = artists.map((a) => `<option value="${a.artist.replace(/"/g, '&quot;')}">`).join('');
-
       const collect = (status?: string): PostInput => {
         const fd = new FormData(form);
         const s = (k: string) => String(fd.get(k) ?? '');
+        const artistId = s('artist_id') ? Number(s('artist_id')) : null;
         return {
           title: s('title'),
-          artist: s('artist'),
+          artist: artists.find((artist) => artist.id === artistId)?.artist ?? '',
+          artist_id: artistId,
+          album_id: s('album_id') ? Number(s('album_id')) : null,
           slug: s('slug'),
           category_id: s('category_id') ? Number(s('category_id')) : null,
           album_art_key: s('album_art_key'),
@@ -211,6 +223,19 @@ export function editorView(): View {
       form.addEventListener('input', paintSoon);
       form.addEventListener('change', paintSoon);
       paint();
+
+      f('artist_id').addEventListener('change', () => {
+        const artistId = f('artist_id').value;
+        const albumSelect = form.elements.namedItem('album_id') as HTMLSelectElement;
+        const selectedAlbumId = albumSelect.value;
+        albumSelect.replaceChildren(new Option('No album', ''));
+        for (const album of albums.filter((entry) => String(entry.artist_id) === artistId)) {
+          albumSelect.add(new Option(album.title, String(album.id)));
+        }
+        if ([...albumSelect.options].some((option) => option.value === selectedAlbumId)) albumSelect.value = selectedAlbumId;
+        else albumSelect.value = '';
+        paintSoon();
+      });
 
       // ── Snippets & tools ──────────────────────────────────────────────
       const insert = (text: string, cursor?: number) => {

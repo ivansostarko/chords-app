@@ -190,6 +190,32 @@ svg {
   display: none !important;
 }
 
+.top-loader {
+  position: fixed;
+  z-index: 1000;
+  inset: 0 0 auto;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.top-loader span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent);
+  animation: top-loader-progress 1s ease-in-out infinite;
+}
+.top-loader.is-complete span {
+  width: 100%;
+  animation: none;
+  transition: width 0.14s ease-out;
+}
+@keyframes top-loader-progress {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(310%); }
+}
+
 .container {
   width: 100%;
   max-width: var(--container);
@@ -407,6 +433,9 @@ select {
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+.nav-toggle {
+  display: none;
+}
 .header-search {
   margin-left: auto;
   position: relative;
@@ -479,21 +508,34 @@ body.is-admin .site-footer {
     padding-block: 10px;
     gap: 10px;
   }
+  .nav-toggle {
+    display: inline-flex;
+    order: 1;
+    margin-left: auto;
+  }
+  .theme-toggle {
+    order: 2;
+  }
   .main-nav {
-    order: 3;
+    display: none;
+    order: 4;
     width: 100%;
-    overflow-x: auto;
-    margin-inline: -6px;
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 6px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .main-nav.is-open {
+    display: flex;
   }
   .header-search {
-    order: 4;
+    order: 3;
     width: 100%;
   }
   .kbd-hint {
     display: none;
-  }
-  .theme-toggle {
-    margin-left: auto;
   }
 }
 
@@ -938,6 +980,86 @@ body.is-admin .site-footer {
   text-decoration: none;
 }
 
+/* ---------- Albums ---------- */
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+}
+.album-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-decoration: none;
+  transition: transform 0.18s var(--ease), border-color 0.18s;
+}
+.album-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.album-card > img,
+.album-card-placeholder {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+.album-card-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--accent);
+  font: 600 4rem/1 var(--font-display);
+}
+.album-card > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.album-card small {
+  color: var(--muted);
+}
+.album-head {
+  display: grid;
+  grid-template-columns: minmax(150px, 260px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 5vw, 48px);
+  margin: 20px 0 42px;
+}
+.album-cover {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.album-head h1 {
+  font-size: clamp(2.2rem, 6vw, 4rem);
+}
+.album-head .lead {
+  max-width: 60ch;
+}
+.song-album-link {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.song-album-link a {
+  color: var(--ink-2);
+}
+@media (max-width: 560px) {
+  .album-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .album-cover {
+    width: min(100%, 220px);
+  }
+}
+
 /* ---------- Song page ---------- */
 .song-head {
   padding-block: clamp(24px, 5vw, 48px) 20px;
@@ -1242,6 +1364,39 @@ body.is-admin .site-footer {
   object-fit: cover;
   border-radius: 8px;
   margin-top: 10px;
+}
+.album-admin-thumb {
+  float: left;
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-right: 10px;
+}
+.backup-panel {
+  margin-top: 22px;
+}
+.backup-list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+}
+.backup-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.backup-list li > div {
+  display: grid;
+}
+.backup-list small {
+  font-size: 0.8rem;
+}
+.artist-create {
+  margin-bottom: 20px;
 }
 .import-file {
   position: relative;
@@ -2228,6 +2383,7 @@ a.stat:hover {
   .site-header,
   .site-footer,
   .song-toolbar,
+  .top-loader,
   .crumbs,
   .song-tags,
   .song-video,

@@ -97,7 +97,7 @@ export function songView(): View {
       setTitle(`${p.title}${p.artist ? ` – ${p.artist}` : ''}`, site.name, {
         description: seoDescription,
         type: 'article',
-        image: p.album_art_key ? new URL(`/media/${p.album_art_key}`, site.url).href : undefined,
+        image: p.album_cover_key || p.album_art_key ? new URL(`/media/${p.album_cover_key || p.album_art_key}`, site.url).href : undefined,
       });
 
       // View counter: once per browser session.
@@ -123,10 +123,14 @@ export function songView(): View {
               <nav class="crumbs" aria-label="Breadcrumb">
                 <a href="/songs">Songs</a>
                 ${p.artist ? html`<span>/</span><a href="/songs?artist=${encodeURIComponent(p.artist)}">${p.artist}</a>` : ''}
+                ${p.album_slug ? html`<span>/</span><a href="/album/${p.album_slug}">${p.album_title}</a>` : ''}
               </nav>
               <h1 class="song-h1">${p.title}</h1>
               ${p.artist ? html`<a class="song-by" href="/songs?artist=${encodeURIComponent(p.artist)}">${p.artist}</a>` : ''}
-              ${p.album_art_key ? html`<img class="song-album-art" src="/media/${p.album_art_key}" alt="Album art for ${p.title}" />` : ''}
+              ${p.album_slug ? html`<p class="song-album-link">From <a href="/album/${p.album_slug}">${p.album_title}</a></p>` : ''}
+              ${p.album_cover_key || p.album_art_key
+                ? html`<img class="song-album-art" src="/media/${p.album_cover_key || p.album_art_key}" alt="${p.album_title ? `Cover of ${p.album_title}` : `Album art for ${p.title}`}" />`
+                : ''}
               <dl class="facts">
                 <div><dt>Key</dt><dd id="key-fact">${p.song_key || '—'}</dd></div>
                 <div><dt>Capo</dt><dd>${p.capo ? `${p.capo}${['st', 'nd', 'rd'][p.capo - 1] ?? 'th'} fret` : 'None'}</dd></div>
@@ -159,7 +163,7 @@ export function songView(): View {
                   <input type="range" min="5" max="120" step="5" value="${prefs.scrollSpeed}" data-act="speed" aria-label="Scroll speed" class="speed" />
                 </div>
                 <div class="tool-group tool-group--end">
-                  <button class="icon-btn" data-act="print" title="Print" aria-label="Print">${icon('print', 16)}</button>
+                  <button class="icon-btn" data-act="print" title="Export PDF or print" aria-label="Export PDF">${icon('print', 16)}<span class="tool-text">PDF</span></button>
                   <button class="icon-btn" data-act="share" title="Share / copy link" aria-label="Share">${icon('share', 16)}</button>
                   ${isAdmin ? html`<a class="icon-btn" href="/admin/posts/${p.id}" title="Edit" aria-label="Edit">${icon('edit', 16)}</a>` : ''}
                 </div>

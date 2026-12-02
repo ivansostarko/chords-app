@@ -25,6 +25,11 @@ export interface PostSummary {
   title: string;
   slug: string;
   artist: string;
+  artist_id: number | null;
+  album_id: number | null;
+  album_title: string | null;
+  album_slug: string | null;
+  album_cover_key: string | null;
   category_id: number | null;
   category_name: string | null;
   category_slug: string | null;
@@ -56,6 +61,8 @@ export interface PostInput {
   title: string;
   slug?: string;
   artist?: string;
+  artist_id?: number | null;
+  album_id?: number | null;
   category_id?: number | null;
   album_art_key?: string;
   content?: string;
@@ -128,6 +135,47 @@ export interface SiteInfo {
 export interface TrackingSettings {
   google_analytics_id: string;
   microsoft_clarity_id: string;
+}
+
+export interface ArtistSummary {
+  id: number;
+  artist: string;
+  count: number;
+}
+
+export interface ArtistInput {
+  name: string;
+}
+
+export interface AlbumSummary {
+  id: number;
+  title: string;
+  slug: string;
+  artist_id: number;
+  artist: string;
+  description: string;
+  release_year: number | null;
+  cover_art_key: string;
+  song_count: number;
+}
+
+export interface Album extends AlbumSummary {
+  songs: PostSummary[];
+}
+
+export interface AlbumInput {
+  title: string;
+  slug?: string;
+  artist_id: number;
+  description?: string;
+  release_year?: number | null;
+  cover_art_key?: string;
+}
+
+export interface BackupSummary {
+  id: string;
+  created_at: string;
+  size: number;
 }
 
 export interface ApiError {

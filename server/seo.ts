@@ -25,7 +25,8 @@ export function describe(post: Post): string {
 /** Injects title/meta/OG/JSON-LD, preloaded data and a crawlable fallback into the SPA shell. */
 export function rewriteShell(shell: Response, site: SiteInfo, post: Post): Response {
   const url = `${site.url}/song/${post.slug}`;
-  const image = post.album_art_key ? `${site.url}/media/${post.album_art_key}` : undefined;
+  const imageKey = post.album_cover_key || post.album_art_key;
+  const image = imageKey ? `${site.url}/media/${imageKey}` : undefined;
   const title = `${post.title}${post.artist ? ` – ${post.artist}` : ''} chords | ${site.name}`;
   const description = describe(post);
   const jsonLd = {

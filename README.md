@@ -20,13 +20,16 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 **For readers**
 - 🎼 **Chords over lyrics** rendered by [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) — ChordPro, "chords over words" and Ultimate-Guitar formats
 - 💬 Hover a chord symbol to preview its chord diagram
+- 📄 Export a clean song sheet to PDF from the browser's print dialog
 - 🔁 **Key-aware transposition** (G +3 → Bb, not A#), remembered per song
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
 - 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
 - ⌨️ Keyboard shortcuts: `[` `]` transpose · `-` `=` size · `s` scroll · `d` diagrams · `c` columns · `/` search
-- 🌗 Dark ("stage") and light ("paper") themes, fully responsive, accessible
+- 🌗 Dark ("stage") and light ("paper") themes, responsive hamburger navigation and a top route loader
+- 📱 Installable PWA with an offline fallback page
 - 🔎 SQLite FTS5 search across titles, artists, tags and lyrics · Artists · tags
+- 💿 Albums linked to artists and songs, with cover photos served from private R2
 - 🎶 Public setlists with a performance mode navigable by swipe, touch and arrow keys
 - 🧭 SEO: server-rendered song metadata, `sitemap.xml`, `robots.txt`, and `/llms.txt`
 - 📄 Public privacy policy and terms of use
@@ -35,7 +38,8 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🔐 Password login (Argon2id hash, signed HttpOnly cookie, rate-limited, Cloudflare Turnstile verification)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
 - 🗂 Artist index · drafts & publishing · featured songs · view counts
-- 🖼 Album-art uploads to private R2 storage, served through the app
+- 🖼 Album cover uploads to private R2 storage, served through the app
+- 💾 Create and restore database backups in private R2, including linked album artwork
 - 📥 Import `.cho`/ChordPro text and Guitar Pro 3–7 files · restore earlier song revisions
 - 📊 Optional GA4 and Microsoft Clarity IDs under Settings, with consent-gated loading
 
@@ -52,6 +56,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - **Frontend:** Vite + TypeScript, no framework (tiny router + safe `html` templates). Route-level code splitting — the home page ships ~23 KB of JS.
 - **Backend:** Cloudflare Pages Functions (`functions/`) with shared modules in `server/`.
 - **Database:** Cloudflare D1 (SQLite) with versioned migrations in `migrations/`.
+- **Object storage:** Cloudflare R2 for album covers and private database backups.
 - **Fonts:** Fraunces, Inter, JetBrains Mono — self-hosted via Fontsource (no third-party requests).
 
 ## Project structure
@@ -134,20 +139,25 @@ Non-secret defaults live in `wrangler.toml` under `[vars]`; `.env` / dashboard v
 
 ## Deploying to Cloudflare Pages (free)
 
-### 1. Create the database and R2 bucket
+### 1. Create the database and R2 buckets
 
 ```bash
 npx wrangler login
 npx wrangler d1 create chords-db
 npx wrangler r2 bucket create chords-album-art
+npx wrangler r2 bucket create chords-backups
 ```
 
-Copy the printed D1 `database_id` into `wrangler.toml`. The R2 bucket must be named `chords-album-art`; the app expects the binding name `ALBUM_ART`, already declared in `wrangler.toml`:
+Copy the printed D1 `database_id` into `wrangler.toml`. The app uses two private R2 buckets. The bindings are already declared in `wrangler.toml`:
 
 ```toml
 [[r2_buckets]]
 binding = "ALBUM_ART"
 bucket_name = "chords-album-art"
+
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "chords-backups"
 ```
 
 For a Wrangler-config-based deployment, create the bucket once and keep this binding in the config. If you manage bindings in the Cloudflare dashboard instead:
@@ -155,11 +165,14 @@ For a Wrangler-config-based deployment, create the bucket once and keep this bin
 1. Open **Workers & Pages** and select the `chords-app` Pages project.
 2. Choose the **Production** environment (repeat for **Preview** if you use preview deployments).
 3. Go to **Settings → Bindings → Add → R2 bucket**.
-4. Set **Variable name** to `ALBUM_ART`, select the `chords-album-art` bucket, save, then redeploy.
+4. Add both R2 bindings for Production (and Preview if used): `ALBUM_ART` → `chords-album-art` and `BACKUPS` → `chords-backups`.
+5. Save, then redeploy.
 
-The binding connects the Pages Functions directly to R2; no S3 access keys or public bucket URL are needed. Keep public access disabled: the app stores uploads in R2 and serves them through `/media/:key`. In the admin song editor, upload album art with the image field (JPEG, PNG, WebP or AVIF, up to 5 MB).
+The bindings connect Pages Functions directly to R2; no S3 access keys or public bucket URLs are needed. Keep both buckets private. Album covers are served through `/media/:key`; create and manage albums under **Admin → Albums**, then associate them with songs in the editor. Images may be JPEG, PNG, WebP or AVIF, up to 5 MB.
 
-For local development, `wrangler pages dev` provides a local R2 binding and persists its data under `.wrangler/state`; local uploads do not appear in the production bucket.
+Under **Admin → Settings → Database backups**, create a point-in-time backup or restore a saved backup. The private backup bucket stores the D1 records and copies of all referenced album images (up to 50 MB per backup). Restoring replaces the current D1 records; the UI requires typing `RESTORE` to confirm. Backups are retained until removed from the R2 bucket.
+
+For local development, `wrangler pages dev` provides local R2 bindings and persists their data under `.wrangler/state`; local uploads and backups do not appear in production buckets.
 
 Apply database migrations after creating the D1 database:
 
@@ -167,6 +180,8 @@ Apply database migrations after creating the D1 database:
 npm run db:migrate:remote
 npm run db:seed:remote        # optional
 ```
+
+The migration adds normalized artist/album relationships. Apply new migrations before deploying code that uses the new schema.
 
 ### 2. Create the Pages project — pick one
 

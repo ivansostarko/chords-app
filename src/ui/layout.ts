@@ -26,9 +26,13 @@ export function renderChrome(site: SiteInfo): void {
           <span class="brand-mark" aria-hidden="true">${icon('guitar', 22)}</span>
           <span class="brand-name">${site.name}</span>
         </a>
-        <nav class="main-nav" aria-label="Main">
+        <button class="icon-btn nav-toggle" type="button" aria-label="Open menu" aria-controls="main-nav" aria-expanded="false">
+          ${icon('menu', 20)}
+        </button>
+        <nav class="main-nav" id="main-nav" aria-label="Main">
           <a href="/songs" data-nav="/songs">Songs</a>
           <a href="/artists" data-nav="/artists">Artists</a>
+          <a href="/albums" data-nav="/albums">Albums</a>
           <a href="/setlists" data-nav="/setlists">Setlists</a>
         </nav>
         <form class="header-search" role="search" action="/songs">
@@ -60,6 +64,24 @@ export function renderChrome(site: SiteInfo): void {
 
   $('.theme-toggle')!.addEventListener('click', () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark'));
   $('[data-act="analytics-settings"]')?.addEventListener('click', openAnalyticsPreferences);
+  const menuToggle = $('.nav-toggle') as HTMLButtonElement;
+  const mainNav = $('#main-nav')!;
+  const closeMenu = () => {
+    menuToggle.setAttribute('aria-expanded', 'false');
+    menuToggle.setAttribute('aria-label', 'Open menu');
+    menuToggle.innerHTML = icon('menu', 20).value;
+    mainNav.classList.remove('is-open');
+  };
+  menuToggle.addEventListener('click', () => {
+    const open = menuToggle.getAttribute('aria-expanded') !== 'true';
+    menuToggle.setAttribute('aria-expanded', String(open));
+    menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    menuToggle.innerHTML = icon(open ? 'close' : 'menu', 20).value;
+    mainNav.classList.toggle('is-open', open);
+  });
+  mainNav.addEventListener('click', (event) => {
+    if ((event.target as Element).closest('a')) closeMenu();
+  });
   const form = $('.header-search') as HTMLFormElement;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -68,6 +90,11 @@ export function renderChrome(site: SiteInfo): void {
   });
   document.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
+    if (e.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+      closeMenu();
+      menuToggle.focus();
+      return;
+    }
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(t.tagName) && !t.isContentEditable) {
       e.preventDefault();
       ($('#q') as HTMLInputElement).focus();

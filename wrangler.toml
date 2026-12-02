@@ -24,3 +24,7 @@ migrations_dir = "migrations"
 binding = "ALBUM_ART"
 bucket_name = "chords-album-art"
 
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "chords-backups"
+

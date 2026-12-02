@@ -26,6 +26,8 @@ let current: View | null = null;
 let outletEl: HTMLElement;
 let notFound: ViewFactory;
 let onChange: (path: string) => void = () => {};
+let loaderTimer = 0;
+let loaderFinishTimer = 0;
 
 export function route(path: string, factory: ViewFactory): void {
   const keys: string[] = [];
@@ -63,25 +65,26 @@ export function navigate(to: string, replace = false): void {
 let token = 0;
 async function resolve(): Promise<void> {
   const myToken = ++token;
-  const path = location.pathname;
-  const query = new URLSearchParams(location.search);
-  current?.destroy?.();
-  let view: View | null = null;
-  let params: Record<string, string> = {};
-  for (const r of routes) {
-    const m = r.pattern.exec(path);
-    if (m) {
-      params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1]!)]));
-      view = await r.factory();
-      break;
-    }
-  }
-  view ??= await notFound();
-  if (myToken !== token) return;
-  current = view;
-  onChange(path);
-  if (!location.hash) window.scrollTo({ top: 0 });
+  startTopLoader(myToken);
   try {
+    const path = location.pathname;
+    const query = new URLSearchParams(location.search);
+    current?.destroy?.();
+    let view: View | null = null;
+    let params: Record<string, string> = {};
+    for (const r of routes) {
+      const m = r.pattern.exec(path);
+      if (m) {
+        params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1]!)]));
+        view = await r.factory();
+        break;
+      }
+    }
+    view ??= await notFound();
+    if (myToken !== token) return;
+    current = view;
+    onChange(path);
+    if (!location.hash) window.scrollTo({ top: 0 });
     await view.render(outletEl, { params, query, path });
   } catch (err) {
     if (myToken !== token) return;
@@ -89,7 +92,33 @@ async function resolve(): Promise<void> {
     outletEl.innerHTML = `<div class="container empty-state"><h1>Something went wrong</h1><p>${String(
       (err as Error).message ?? err,
     ).replace(/</g, '&lt;')}</p><a class="btn" href="/">Go home</a></div>`;
+  } finally {
+    if (myToken === token) finishTopLoader();
   }
+}
+
+function startTopLoader(myToken: number): void {
+  window.clearTimeout(loaderTimer);
+  window.clearTimeout(loaderFinishTimer);
+  const loader = document.getElementById('top-loader');
+  if (!loader) return;
+  loader.classList.remove('is-complete');
+  loader.hidden = true;
+  loaderTimer = window.setTimeout(() => {
+    if (myToken !== token) return;
+    loader.hidden = false;
+  }, 120);
+}
+
+function finishTopLoader(): void {
+  window.clearTimeout(loaderTimer);
+  const loader = document.getElementById('top-loader');
+  if (!loader || loader.hidden) return;
+  loader.classList.add('is-complete');
+  loaderFinishTimer = window.setTimeout(() => {
+    loader.hidden = true;
+    loader.classList.remove('is-complete');
+  }, 180);
 }
 
 /** True if the given render pass is still the active one (guards async renders). */

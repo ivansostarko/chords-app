@@ -2,6 +2,8 @@ import {
   CONTENT_FORMATS,
   DIFFICULTIES,
   STATUSES,
+  type AlbumInput,
+  type ArtistInput,
   type CategoryInput,
   type ContentFormat,
   type Difficulty,
@@ -60,6 +62,8 @@ export interface CleanPost {
   title: string;
   slug: string;
   artist: string;
+  artist_id: number | null;
+  album_id: number | null;
   category_id: number | null;
   album_art_key: string;
   content: string;
@@ -82,6 +86,48 @@ export interface CleanSetlist {
   description: string;
   is_public: number;
   post_ids: number[];
+}
+
+export interface CleanAlbum {
+  title: string;
+  slug: string;
+  artist_id: number;
+  description: string;
+  release_year: number | null;
+  cover_art_key: string;
+}
+
+export function validateArtist(input: ArtistInput): string {
+  const errors: Errors = {};
+  const name = str(input?.name, 120, 'name', errors, true);
+  fail(errors);
+  return name;
+}
+
+export function validateAlbum(input: AlbumInput): CleanAlbum {
+  const errors: Errors = {};
+  const title = str(input?.title, 120, 'title', errors, true);
+  const slug = slugify(str(input?.slug, 100, 'slug', errors) || title);
+  if (!slug && !errors.title) errors.slug = 'Could not create a slug — use latin letters or digits';
+  const artistId = Number(input?.artist_id);
+  if (!Number.isInteger(artistId) || artistId <= 0) errors.artist_id = 'Choose a valid artist';
+  const description = str(input?.description, 1000, 'description', errors);
+  let releaseYear: number | null = null;
+  if (input?.release_year !== undefined && input.release_year !== null && String(input.release_year) !== '') {
+    releaseYear = Number(input.release_year);
+    if (!Number.isInteger(releaseYear) || releaseYear < 1800 || releaseYear > 2100) errors.release_year = 'Use a year between 1800 and 2100';
+  }
+  const cover_art_key = str(input?.cover_art_key, 41, 'cover_art_key', errors);
+  if (
+    cover_art_key &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:jpg|png|webp|avif)$/.test(
+      cover_art_key,
+    )
+  ) {
+    errors.cover_art_key = 'Invalid cover image key';
+  }
+  fail(errors);
+  return { title, slug, artist_id: artistId, description, release_year: releaseYear, cover_art_key };
 }
 
 export function validateTrackingSettings(input: TrackingSettings): TrackingSettings {
@@ -121,6 +167,17 @@ export function validatePost(input: PostInput): CleanPost {
   const slug = slugify(str(input?.slug, 80, 'slug', e) || `${title}${input?.artist ? ` ${input.artist}` : ''}`);
   if (!slug && !e.title) e.slug = 'Could not create a slug — use latin letters or digits';
   const artist = str(input?.artist, 120, 'artist', e);
+  let artist_id: number | null = null;
+  if (input?.artist_id !== undefined && input.artist_id !== null && String(input.artist_id) !== '') {
+    artist_id = Number(input.artist_id);
+    if (!Number.isInteger(artist_id) || artist_id <= 0) e.artist_id = 'Choose a valid artist';
+  }
+  let album_id: number | null = null;
+  if (input?.album_id !== undefined && input.album_id !== null && String(input.album_id) !== '') {
+    album_id = Number(input.album_id);
+    if (!Number.isInteger(album_id) || album_id <= 0) e.album_id = 'Choose a valid album';
+    if (!artist_id) e.album_id = 'Choose an artist before assigning an album';
+  }
   const album_art_key = str(input?.album_art_key, 41, 'album_art_key', e);
   if (
     album_art_key &&
@@ -177,6 +234,8 @@ export function validatePost(input: PostInput): CleanPost {
     title,
     slug,
     artist,
+    artist_id,
+    album_id,
     category_id,
     album_art_key,
     content,
