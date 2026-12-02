@@ -53,6 +53,7 @@ function embedUrl(url: string): string | null {
 export function songView(): View {
   let sheet: MountedSheet | null = null;
   let scrollRaf = 0;
+  let closeChordTooltip = () => {};
   const cleanups: (() => void)[] = [];
 
   const stopScroll = () => {
@@ -65,6 +66,7 @@ export function songView(): View {
     destroy() {
       sheet?.destroy();
       stopScroll();
+      closeChordTooltip();
       cleanups.forEach((c) => c());
     },
 
@@ -176,8 +178,101 @@ export function songView(): View {
 
       const sheetEl = $('#sheet', outlet)!;
       const diagramsEl = $('#diagrams', outlet)!;
+      let hoveredChord: HTMLElement | null = null;
+      let chordTooltip: HTMLDivElement | null = null;
+      let tooltipVersion = 0;
+      const hideChordTooltip = () => {
+        tooltipVersion++;
+        hoveredChord?.removeAttribute('aria-describedby');
+        hoveredChord = null;
+        chordTooltip?.remove();
+        chordTooltip = null;
+      };
+      closeChordTooltip = hideChordTooltip;
+      const diagramColors = () => {
+        const cs = getComputedStyle(document.documentElement);
+        return {
+          ink: cs.getPropertyValue('--ink').trim(),
+          muted: cs.getPropertyValue('--muted').trim(),
+          accent: cs.getPropertyValue('--chord').trim(),
+          accentInk: cs.getPropertyValue('--bg').trim(),
+        };
+      };
+      const positionTooltip = (chord: HTMLElement, tooltip: HTMLElement) => {
+        const rect = chord.getBoundingClientRect();
+        const margin = 8;
+        const width = tooltip.offsetWidth || 150;
+        const height = tooltip.offsetHeight || 170;
+        const centered = rect.left + rect.width / 2 - width / 2;
+        const left = Math.max(margin, Math.min(centered, window.innerWidth - width - margin));
+        let top = rect.bottom + margin;
+        if (top + height > window.innerHeight - margin) top = rect.top - height - margin;
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${Math.max(margin, top)}px`;
+      };
+      const showChordTooltip = (chord: HTMLElement) => {
+        const name = chord.textContent?.trim();
+        if (!name || (hoveredChord === chord && chordTooltip)) return;
+        hideChordTooltip();
+        hoveredChord = chord;
+        const version = ++tooltipVersion;
+        const tooltip = document.createElement('div');
+        tooltip.id = 'chord-diagram-tooltip';
+        tooltip.className = 'chord-diagram-tooltip';
+        tooltip.setAttribute('role', 'tooltip');
+        tooltip.setAttribute('aria-label', `${name} chord diagram`);
+        tooltip.setAttribute('aria-busy', 'true');
+        tooltip.textContent = `Loading ${name} diagram…`;
+        document.body.append(tooltip);
+        chordTooltip = tooltip;
+        chord.setAttribute('aria-describedby', tooltip.id);
+        positionTooltip(chord, tooltip);
+        tooltip.addEventListener('pointerleave', (event) => {
+          if (event.relatedTarget instanceof Node && hoveredChord?.contains(event.relatedTarget)) return;
+          hideChordTooltip();
+        });
+        void renderDiagrams(tooltip, [name], diagramColors(), p.tuning)
+          .then(() => {
+            if (version !== tooltipVersion || chordTooltip !== tooltip) return;
+            tooltip.removeAttribute('aria-busy');
+            positionTooltip(chord, tooltip);
+          })
+          .catch((error: unknown) => {
+            if (version !== tooltipVersion || chordTooltip !== tooltip) return;
+            tooltip.textContent = 'Chord diagram unavailable';
+            tooltip.removeAttribute('aria-busy');
+            console.error('Could not render chord hover diagram', error);
+          });
+      };
+      const onChordPointerOver = (event: PointerEvent) => {
+        const target = event.target instanceof Element ? event.target.closest<HTMLElement>('.chord-sheet .chord') : null;
+        if (target && sheetEl.contains(target)) showChordTooltip(target);
+      };
+      const onChordPointerOut = (event: PointerEvent) => {
+        const target = event.target instanceof Element ? event.target.closest<HTMLElement>('.chord-sheet .chord') : null;
+        if (!target || target !== hoveredChord) return;
+        if (
+          event.relatedTarget instanceof Node &&
+          (target.contains(event.relatedTarget) || chordTooltip?.contains(event.relatedTarget))
+        ) {
+          return;
+        }
+        hideChordTooltip();
+      };
+      sheetEl.addEventListener('pointerover', onChordPointerOver);
+      sheetEl.addEventListener('pointerout', onChordPointerOut);
+      const onTooltipViewportChange = () => hideChordTooltip();
+      window.addEventListener('scroll', onTooltipViewportChange, { passive: true });
+      window.addEventListener('resize', onTooltipViewportChange);
+      cleanups.push(
+        () => sheetEl.removeEventListener('pointerover', onChordPointerOver),
+        () => sheetEl.removeEventListener('pointerout', onChordPointerOut),
+        () => window.removeEventListener('scroll', onTooltipViewportChange),
+        () => window.removeEventListener('resize', onTooltipViewportChange),
+      );
 
       const paint = () => {
+        hideChordTooltip();
         sheet?.destroy();
         const key = p.song_key ? transposeKey(p.song_key, semitones) : '';
         sheet = mountSheet(sheetEl, p.content, p.content_format, { semitones, targetKey: key, player: true });
@@ -193,13 +288,7 @@ export function songView(): View {
       };
       const paintDiagrams = async () => {
         if (!sheet) return;
-        const cs = getComputedStyle(document.documentElement);
-        await renderDiagrams(diagramsEl, sheet.chords, {
-          ink: cs.getPropertyValue('--ink').trim(),
-          muted: cs.getPropertyValue('--muted').trim(),
-          accent: cs.getPropertyValue('--chord').trim(),
-          accentInk: cs.getPropertyValue('--bg').trim(),
-        }, p.tuning);
+        await renderDiagrams(diagramsEl, sheet.chords, diagramColors(), p.tuning);
         diagramsEl.hidden = !prefs.diagrams || !sheet.chords.length;
       };
       const savePrefs = () => store.set('songPrefs', prefs);

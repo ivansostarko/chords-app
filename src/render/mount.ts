@@ -22,7 +22,7 @@ export function mountSheet(
   el.innerHTML = result.html;
   el.querySelectorAll<HTMLElement>('.chord').forEach((chord) => {
     const symbol = chord.textContent?.trim();
-    if (symbol) chord.title = symbol;
+    if (symbol) chord.setAttribute('aria-label', `Chord ${symbol}`);
   });
   const tabs: TabInstance[] = [];
   let destroyed = false;

@@ -41,7 +41,7 @@ Short forms `{sov}` `{eov}` `{soc}` `{eoc}` `{sob}` `{eob}` also work. Choruses 
 Anything like `C`, `Cm`, `C7`, `Cmaj7`, `Cm7b5`, `Csus4`, `Cadd9`, `C6/9`, `Cdim7`, `C+`, slash chords `D/F#`. Sharps and flats both work (`F#`, `Gb`). Transposition keeps the suffix and bass note.
 
 Tip: in the editor, select a chord name like `G` and click **[Chord]** to wrap it as `[G]`.
-On song pages, hover over a rendered chord to see its chord symbol.
+On song pages, hover over a rendered chord to see its chord diagram.
 
 ## 2. Chords over words
 

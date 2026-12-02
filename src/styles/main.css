@@ -1110,6 +1110,30 @@ body.is-admin .site-footer {
   width: 100%;
   height: auto;
 }
+.chord-diagram-tooltip {
+  position: fixed;
+  z-index: 1200;
+  width: 150px;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+.chord-diagram-tooltip .diagram {
+  width: 100%;
+  padding: 4px;
+  cursor: pointer;
+}
+.chord-diagram-tooltip .diagram--missing {
+  min-height: 90px;
+}
 .diagram--missing {
   display: grid;
   place-items: center;
@@ -1353,6 +1377,7 @@ body.is-admin .site-footer {
   min-height: 1.35em;
   padding-right: 0.45em;
   white-space: pre;
+  cursor: help;
 }
 .chord-sheet .chord:empty::after {
   content: '\00a0';

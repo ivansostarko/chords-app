@@ -19,7 +19,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 
 **For readers**
 - 🎼 **Chords over lyrics** rendered by [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) — ChordPro, "chords over words" and Ultimate-Guitar formats
-- 💬 Chord symbols show their name on hover
+- 💬 Hover a chord symbol to preview its chord diagram
 - 🔁 **Key-aware transposition** (G +3 → Bb, not A#), remembered per song
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
