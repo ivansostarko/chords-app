@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS setlist_items;
+DROP TABLE IF EXISTS setlists;

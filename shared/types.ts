@@ -90,28 +90,6 @@ export interface CategoryInput {
   sort_order?: number;
 }
 
-export interface SetlistSummary {
-  id: number;
-  name: string;
-  slug: string;
-  description: string;
-  is_public: boolean;
-  song_count: number;
-  updated_at: string;
-}
-
-export interface Setlist extends SetlistSummary {
-  songs: PostSummary[];
-}
-
-export interface SetlistInput {
-  name: string;
-  slug?: string;
-  description?: string;
-  is_public?: boolean;
-  post_ids: number[];
-}
-
 export interface PostRevision {
   id: number;
   created_at: string;

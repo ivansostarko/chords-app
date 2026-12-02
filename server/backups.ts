@@ -25,7 +25,7 @@ function parseBackup(value: unknown): DatabaseBackup {
     throw new HttpError(422, 'This backup format is not supported');
   }
   const tableNames = [
-    'categories', 'artists', 'albums', 'posts', 'site_settings', 'login_attempts', 'setlists', 'setlist_items', 'post_revisions',
+    'categories', 'artists', 'albums', 'posts', 'site_settings', 'login_attempts', 'post_revisions',
   ] as const;
   for (const name of tableNames) {
     if (!Array.isArray(value.tables[name]) || value.tables[name].some((row) => !isRecord(row))) {

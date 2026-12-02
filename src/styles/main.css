@@ -1279,84 +1279,6 @@ body.is-admin .site-footer {
   font: 600 0.6rem/1 var(--font-mono);
   color: var(--muted);
 }
-.setlist-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-  gap: 14px;
-}
-.setlist-card {
-  display: block;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-}
-.setlist-card:hover {
-  border-color: var(--accent);
-  text-decoration: none;
-}
-.setlist-card h2 {
-  margin: 8px 0;
-  font: 600 1.4rem/1.2 var(--font-display);
-}
-.setlist-card p {
-  margin: 0;
-  color: var(--muted);
-}
-.performance {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  padding: clamp(12px, 3vw, 32px);
-}
-.performance-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
-  max-width: 1000px;
-  width: 100%;
-  margin: 0 auto;
-}
-.performance-head > div {
-  flex: 1;
-}
-.performance-head h1,
-.performance-song h2 {
-  margin: 0;
-  font-family: var(--font-display);
-}
-.performance-head p {
-  margin: 5px 0 0;
-}
-.performance-count {
-  font-family: var(--font-mono);
-  color: var(--muted);
-}
-.performance-stage {
-  flex: 1;
-  touch-action: pan-y;
-  width: 100%;
-  max-width: 1000px;
-  margin: 4vh auto;
-}
-.performance-song {
-  padding: clamp(20px, 5vw, 48px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.performance-song h2 {
-  font-size: clamp(2rem, 7vw, 4rem);
-  margin: 8px 0 24px;
-}
-.performance-controls {
-  display: flex;
-  justify-content: space-between;
-  max-width: 1000px;
-  width: 100%;
-  margin: 0 auto;
-}
 .album-art-preview {
   display: block;
   width: 120px;
@@ -1404,15 +1326,12 @@ body.is-admin .site-footer {
   gap: 12px;
 }
 .artist-form-actions,
-.artist-admin-actions,
-.setlist-card-actions,
-.setlist-song-actions {
+.artist-admin-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.artist-admin-list,
-.setlist-admin-list {
+.artist-admin-list {
   display: grid;
   gap: 10px;
 }
@@ -1428,168 +1347,6 @@ body.is-admin .site-footer {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.setlists-admin-cols {
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: start;
-}
-.setlist-library-head,
-.setlist-editor-head,
-.setlist-order-head,
-.setlist-card-head,
-.setlist-card-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.setlist-library-head {
-  margin-bottom: 16px;
-}
-.setlist-library-head h2,
-.setlist-editor-head h2,
-.setlist-order-head h3 {
-  margin: 0;
-}
-.setlist-library-head p,
-.setlist-editor-head p {
-  margin: 5px 0 0;
-}
-.setlist-admin-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.setlist-admin-card {
-  padding: 16px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-}
-.setlist-card-title {
-  justify-content: flex-start;
-  min-width: 0;
-}
-.setlist-visibility {
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-.setlist-visibility.is-public {
-  color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 14%, transparent);
-}
-.setlist-visibility.is-private {
-  color: var(--muted);
-  background: var(--surface);
-}
-.setlist-song-count {
-  flex: none;
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-.setlist-card-description {
-  margin: 10px 0 14px;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.setlist-card-actions {
-  justify-content: flex-end;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-soft);
-}
-.setlist-library-empty,
-.setlist-order-empty {
-  padding: 18px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  color: var(--muted);
-}
-.setlist-library-empty p {
-  margin: 6px 0 0;
-}
-.setlist-order-head {
-  margin-top: 22px;
-}
-.setlist-order-head h3 {
-  font-size: 0.95rem;
-}
-.setlist-add-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 8px;
-  margin-top: 10px;
-}
-.setlist-add-row .field {
-  margin: 0;
-}
-.setlist-order {
-  margin: 12px 0;
-}
-.setlist-order li {
-  padding: 9px 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-.setlist-position {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--muted);
-  font: 600 0.78rem/1 var(--font-mono);
-}
-.setlist-song-copy {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: 3px;
-}
-.setlist-song-copy strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.setlist-song-actions {
-  gap: 2px;
-}
-.setlist-song-actions .icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-.setlist-public-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 16px 0;
-  padding: 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
-}
-.setlist-public-toggle input {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  accent-color: var(--accent);
-}
-.setlist-public-toggle span {
-  display: grid;
-  gap: 3px;
-}
-.setlist-public-toggle small {
-  font-size: 0.8rem;
-}
-.setlist-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
-}
 .import-file {
   position: relative;
   overflow: hidden;
@@ -1603,23 +1360,20 @@ body.is-admin .site-footer {
   opacity: 0;
   cursor: pointer;
 }
-.revision-list,
-.setlist-order {
+.revision-list {
   display: grid;
   gap: 6px;
   padding: 0;
   list-style: none;
 }
-.revision-list li,
-.setlist-order li {
+.revision-list li {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
-.revision-list li > span,
-.setlist-order .grow {
+.revision-list li > span {
   flex: 1;
 }
 .legal-page {
@@ -2547,33 +2301,6 @@ a.stat:hover {
     justify-content: flex-start;
   }
 }
-@media (max-width: 480px) {
-  .setlist-card-head {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .setlist-card-actions {
-    flex-wrap: wrap;
-  }
-  .setlist-add-row {
-    grid-template-columns: 1fr;
-  }
-  .setlist-add-row .btn {
-    width: 100%;
-  }
-  .setlist-order li {
-    flex-wrap: wrap;
-  }
-  .setlist-song-copy {
-    flex-basis: calc(100% - 44px);
-  }
-  .setlist-song-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-}
-
 /* ---------- Motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

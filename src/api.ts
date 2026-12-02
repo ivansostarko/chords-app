@@ -11,9 +11,6 @@ import type {
   PostSummary,
   PostRevision,
   ArtistInput,
-  Setlist,
-  SetlistInput,
-  SetlistSummary,
   SiteInfo,
   TrackingSettings,
   BackupSummary,
@@ -86,8 +83,6 @@ export const api = {
   artists: () => request<ArtistSummary[]>('GET', '/api/artists'),
   albums: () => request<AlbumSummary[]>('GET', '/api/albums'),
   album: (slug: string) => request<Album>('GET', `/api/albums/${encodeURIComponent(slug)}`),
-  setlists: () => request<SetlistSummary[]>('GET', '/api/setlists'),
-  setlist: (slug: string) => request<Setlist>('GET', `/api/setlists/${encodeURIComponent(slug)}`),
 
   auth: {
     me: () => request<{ username: string }>('GET', '/api/auth/me'),
@@ -117,11 +112,6 @@ export const api = {
     backups: () => request<BackupSummary[]>('GET', '/api/admin/backups'),
     createBackup: () => request<BackupSummary>('POST', '/api/admin/backups'),
     restoreBackup: (id: string) => request<{ ok: boolean }>('POST', '/api/admin/backups/restore', { id }),
-    setlists: () => request<SetlistSummary[]>('GET', '/api/admin/setlists'),
-    setlist: (id: number) => request<Setlist>('GET', `/api/admin/setlists/${id}`),
-    createSetlist: (s: SetlistInput) => request<SetlistSummary>('POST', '/api/admin/setlists', s),
-    updateSetlist: (id: number, s: SetlistInput) => request<SetlistSummary>('PUT', `/api/admin/setlists/${id}`, s),
-    deleteSetlist: (id: number) => request<void>('DELETE', `/api/admin/setlists/${id}`),
     revisions: (id: number) => request<PostRevision[]>('GET', `/api/admin/posts/${id}/revisions`),
     restoreRevision: (id: number, revisionId: number) =>
       request<Post>('POST', `/api/admin/posts/${id}/revisions/${revisionId}`),

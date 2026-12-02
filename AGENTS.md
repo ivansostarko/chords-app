@@ -55,7 +55,7 @@ Local admin login needs `.env` (copy `.env.example`). For quick local testing yo
 - 2-space indent, single quotes, semicolons, ~120 col lines (see `.editorconfig`).
 - API errors: `{ error: string, details?: Record<string,string> }`; status codes 400/401/403/404/409/415/422/429/500.
 - Dates are ISO-8601 strings in UTC. Tags are stored normalised as comma-separated lowercase slugs.
-- Commit messages: imperative mood, e.g. `Add setlist API`.
+- Commit messages: imperative mood, e.g. `Add album API`.
 
 ## Content format (summary)
 
@@ -73,9 +73,7 @@ Song bodies are ChordPro (`[G]lyrics`, `{start_of_verse}`…), or "chords over w
 ## Good first tasks (backlog)
 
 1. SQLite FTS5 search (`posts_fts` virtual table + triggers, migration `0002`).
-2. Setlists: `setlists` + `setlist_items` tables, admin CRUD, public `/setlist/:slug` with swipe navigation.
-3. "Performance mode": full-screen song view, larger text, foot-pedal (PageDown) navigation.
-4. Song revision history table + restore button in the editor.
-5. Ukulele diagrams (`@tombatossals/chords-db/lib/ukulele.json`) with an instrument toggle.
-6. Import `.cho`/`.pro` files and Guitar Pro files (alphaTab can parse GP3–GP7) in the editor.
-7. Playwright end-to-end tests running against `wrangler pages dev`.
+2. Song revision history table + restore button in the editor.
+3. Ukulele diagrams (`@tombatossals/chords-db/lib/ukulele.json`) with an instrument toggle.
+4. Import `.cho`/`.pro` files and Guitar Pro files (alphaTab can parse GP3–GP7) in the editor.
+5. Playwright end-to-end tests running against `wrangler pages dev`.

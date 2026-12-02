@@ -43,7 +43,6 @@ const NAV = [
   { href: '/admin/posts', label: 'Songs', icon: 'music' },
   { href: '/admin/artists', label: 'Artists', icon: 'music' },
   { href: '/admin/albums', label: 'Albums', icon: 'folder' },
-  { href: '/admin/setlists', label: 'Setlists', icon: 'list' },
   { href: '/admin/settings', label: 'Settings', icon: 'settings' },
 ];
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeTags, slugify } from '../shared/slug';
 import { HttpError } from '../server/http';
 import { plainLyrics } from '../server/seo';
-import { validateAlbum, validateArtist, validateCategory, validatePost, validateSetlist, validateTrackingSettings } from '../server/validate';
+import { validateAlbum, validateArtist, validateCategory, validatePost, validateTrackingSettings } from '../server/validate';
 import { toFts5Query } from '../shared/search';
 
 describe('slugify', () => {
@@ -76,20 +76,6 @@ describe('album relationships', () => {
       album_id: 7,
     });
     expect(() => validatePost({ title: 'Track', album_id: 7 })).toThrow(HttpError);
-  });
-});
-
-describe('validateSetlist', () => {
-  it('creates a slug and preserves song order', () => {
-    expect(validateSetlist({ name: 'Friday Show', post_ids: [4, 2], is_public: false })).toMatchObject({
-      slug: 'friday-show',
-      is_public: 0,
-      post_ids: [4, 2],
-    });
-  });
-
-  it('rejects duplicate song IDs', () => {
-    expect(() => validateSetlist({ name: 'Duplicate', post_ids: [2, 2] })).toThrow(HttpError);
   });
 });
 

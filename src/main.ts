@@ -27,9 +27,6 @@ const loginView = () => import('./views/admin/login').then((m) => m.loginView())
 const adminPostsView = () => import('./views/admin/posts').then((m) => m.adminPostsView());
 const editorView = () => import('./views/admin/editor').then((m) => m.editorView());
 const adminArtistsView = () => import('./views/admin/artists').then((m) => m.adminArtistsView());
-const setlistsView = () => import('./views/setlists').then((m) => m.setlistsView());
-const performanceView = () => import('./views/setlists').then((m) => m.performanceView());
-const adminSetlistsView = () => import('./views/admin/setlists').then((m) => m.adminSetlistsView());
 const adminAlbumsView = () => import('./views/admin/albums').then((m) => m.adminAlbumsView());
 const adminSettingsView = () => import('./views/admin/settings').then((m) => m.adminSettingsView());
 const legalView = () => import('./views/legal');
@@ -44,8 +41,6 @@ route('/category/:slug', () => songsView('category'));
 route('/artists', artistsView);
 route('/albums', albumsView);
 route('/album/:slug', albumView);
-route('/setlists', setlistsView);
-route('/setlist/:slug', performanceView);
 route('/privacy-policy', () => legalView().then((m) => m.legalView('privacy')));
 route('/terms-of-use', () => legalView().then((m) => m.legalView('terms')));
 route('/song/:slug', songView);
@@ -56,7 +51,6 @@ route('/admin/posts', adminPostsView);
 route('/admin/posts/new', editorView);
 route('/admin/posts/:id', editorView);
 route('/admin/artists', adminArtistsView);
-route('/admin/setlists', adminSetlistsView);
 route('/admin/albums', adminAlbumsView);
 route('/admin/settings', adminSettingsView);
 

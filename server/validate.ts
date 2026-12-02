@@ -10,7 +10,6 @@ import {
   type PostInput,
   type PostStatus,
   type SongInstrument,
-  type SetlistInput,
   type TrackingSettings,
 } from '../shared/types';
 import { normalizeTags, slugify } from '../shared/slug';
@@ -82,14 +81,6 @@ export interface CleanPost {
   featured: number;
 }
 
-export interface CleanSetlist {
-  name: string;
-  slug: string;
-  description: string;
-  is_public: number;
-  post_ids: number[];
-}
-
 export interface CleanAlbum {
   title: string;
   slug: string;
@@ -144,23 +135,6 @@ export function validateTrackingSettings(input: TrackingSettings): TrackingSetti
   }
   fail(e);
   return { google_analytics_id, microsoft_clarity_id };
-}
-
-export function validateSetlist(input: SetlistInput): CleanSetlist {
-  const e: Errors = {};
-  const name = str(input?.name, 100, 'name', e, true);
-  const slug = slugify(str(input?.slug, 100, 'slug', e) || name);
-  if (!slug && !e.name) e.slug = 'Could not create a slug — use latin letters or digits';
-  const description = str(input?.description, 1000, 'description', e);
-  const isPublic = input?.is_public ?? true;
-  if (typeof isPublic !== 'boolean') e.is_public = 'Must be a boolean';
-  const postIds = input?.post_ids;
-  if (!Array.isArray(postIds) || postIds.length > 100) e.post_ids = 'Provide up to 100 song IDs';
-  const ids = Array.isArray(postIds) ? postIds.map(Number) : [];
-  if (ids.some((id) => !Number.isInteger(id) || id <= 0)) e.post_ids = 'Song IDs must be positive integers';
-  if (new Set(ids).size !== ids.length) e.post_ids = 'A song may only appear once';
-  fail(e);
-  return { name, slug, description, is_public: isPublic ? 1 : 0, post_ids: ids };
 }
 
 export function validatePost(input: PostInput): CleanPost {

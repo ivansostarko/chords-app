@@ -6,13 +6,13 @@ export const onRequestGet: Handler = ({ env, request }) => {
 
 > ${site.description}
 
-${site.name} is a songbook for browsing guitar chords, lyrics, tabs, and artist setlists.
+${site.name} is a songbook for browsing guitar chords, lyrics, tabs, artists, and albums.
 
 ## Main pages
 - Home: ${site.url}/
 - Songs and search: ${site.url}/songs
 - Artists: ${site.url}/artists
-- Setlists: ${site.url}/setlists
+- Albums: ${site.url}/albums
 - Privacy policy: ${site.url}/privacy-policy
 - Terms of use: ${site.url}/terms-of-use
 - Sitemap: ${site.url}/sitemap.xml

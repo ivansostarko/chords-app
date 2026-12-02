@@ -7,13 +7,11 @@ import type {
   PostInput,
   PostRevision,
   PostSummary,
-  Setlist,
-  SetlistSummary,
   TrackingSettings,
 } from '../shared/types';
 import { toFts5Query } from '../shared/search';
 import { HttpError } from './http';
-import type { CleanAlbum, CleanCategory, CleanPost, CleanSetlist } from './validate';
+import type { CleanAlbum, CleanCategory, CleanPost } from './validate';
 
 // ── Row mapping ───────────────────────────────────────────────────────────────
 type Row = Record<string, unknown>;
@@ -513,148 +511,6 @@ export async function getPostRevision(db: D1Database, postId: number, revisionId
   return JSON.parse(row.snapshot) as PostInput;
 }
 
-function setlistSummary(row: Row): SetlistSummary {
-  return {
-    id: row.id as number,
-    name: row.name as string,
-    slug: row.slug as string,
-    description: row.description as string,
-    is_public: Boolean(row.is_public),
-    song_count: row.song_count as number,
-    updated_at: row.updated_at as string,
-  };
-}
-
-export async function listSetlists(db: D1Database, includePrivate = false): Promise<SetlistSummary[]> {
-  const where = includePrivate ? '' : 'WHERE s.is_public = 1';
-  const { results } = await db
-    .prepare(
-      `SELECT s.*, COUNT(CASE WHEN p.status = 'published' THEN 1 END) AS song_count
-       FROM setlists s
-       LEFT JOIN setlist_items si ON si.setlist_id = s.id
-       LEFT JOIN posts p ON p.id = si.post_id
-       ${where}
-       GROUP BY s.id ORDER BY s.name COLLATE NOCASE`,
-    )
-    .all<Row>();
-  return results.map(setlistSummary);
-}
-
-export async function getPublicSetlist(db: D1Database, slug: string): Promise<Setlist | null> {
-  const row = await db
-    .prepare(
-      `SELECT s.*, COUNT(CASE WHEN p.status = 'published' THEN 1 END) AS song_count
-       FROM setlists s
-       LEFT JOIN setlist_items si ON si.setlist_id = s.id
-       LEFT JOIN posts p ON p.id = si.post_id
-       WHERE s.slug = ? AND s.is_public = 1
-       GROUP BY s.id`,
-    )
-    .bind(slug)
-    .first<Row>();
-  if (!row) return null;
-  const summary = setlistSummary(row);
-  const { results } = await db
-    .prepare(
-      `SELECT ${SUMMARY_COLUMNS}
-       FROM setlist_items si JOIN posts p ON p.id = si.post_id
-       LEFT JOIN categories c ON c.id = p.category_id
-       LEFT JOIN albums a ON a.id = p.album_id
-       WHERE si.setlist_id = ? AND p.status = 'published'
-       ORDER BY si.position`,
-    )
-    .bind(summary.id)
-    .all<Row>();
-  return { ...summary, songs: results.map(toSummary) };
-}
-
-export async function getAdminSetlist(db: D1Database, id: number): Promise<Setlist> {
-  const row = await db
-    .prepare(
-      `SELECT s.*, COUNT(p.id) AS song_count
-       FROM setlists s LEFT JOIN setlist_items si ON si.setlist_id = s.id
-       LEFT JOIN posts p ON p.id = si.post_id
-       WHERE s.id = ? GROUP BY s.id`,
-    )
-    .bind(id)
-    .first<Row>();
-  if (!row) throw new HttpError(404, 'Setlist not found');
-  const summary = setlistSummary(row);
-  const { results } = await db
-    .prepare(
-      `SELECT ${SUMMARY_COLUMNS}
-       FROM setlist_items si JOIN posts p ON p.id = si.post_id
-       LEFT JOIN categories c ON c.id = p.category_id
-       LEFT JOIN albums a ON a.id = p.album_id
-       WHERE si.setlist_id = ? ORDER BY si.position`,
-    )
-    .bind(id)
-    .all<Row>();
-  return { ...summary, songs: results.map(toSummary) };
-}
-
-async function assertSetlistPostsExist(db: D1Database, postIds: number[]): Promise<void> {
-  if (!postIds.length) return;
-  const placeholders = postIds.map(() => '?').join(', ');
-  const { results } = await db
-    .prepare(`SELECT id FROM posts WHERE id IN (${placeholders})`)
-    .bind(...postIds)
-    .all<{ id: number }>();
-  if (results.length !== postIds.length) {
-    throw new HttpError(422, 'Validation failed', { post_ids: 'Every song must exist and appear only once' });
-  }
-}
-
-async function insertSetlistItems(db: D1Database, setlistId: number, postIds: number[]): Promise<void> {
-  if (postIds.length) {
-    await db.batch(
-      postIds.map((postId, position) =>
-        db.prepare('INSERT INTO setlist_items (setlist_id, position, post_id) VALUES (?, ?, ?)').bind(setlistId, position, postId),
-      ),
-    );
-  }
-}
-
-export async function createSetlist(db: D1Database, input: CleanSetlist): Promise<SetlistSummary> {
-  await assertSetlistPostsExist(db, input.post_ids);
-  try {
-    const row = await db
-      .prepare('INSERT INTO setlists (name, slug, description, is_public) VALUES (?, ?, ?, ?) RETURNING id')
-      .bind(input.name, input.slug, input.description, input.is_public)
-      .first<{ id: number }>();
-    await insertSetlistItems(db, row!.id, input.post_ids);
-    return (await listSetlists(db, true)).find((setlist) => setlist.id === row!.id)!;
-  } catch (err) {
-    if (isUniqueViolation(err)) throw new HttpError(409, 'Slug already in use', { slug: 'Already used by another setlist' });
-    throw err;
-  }
-}
-
-export async function updateSetlist(db: D1Database, id: number, input: CleanSetlist): Promise<SetlistSummary> {
-  await assertSetlistPostsExist(db, input.post_ids);
-  try {
-    const [updated] = await db.batch([
-      db
-        .prepare('UPDATE setlists SET name = ?, slug = ?, description = ?, is_public = ?, updated_at = ? WHERE id = ?')
-        .bind(input.name, input.slug, input.description, input.is_public, now(), id),
-      db.prepare('DELETE FROM setlist_items WHERE setlist_id = ?').bind(id),
-      ...input.post_ids.map((postId, position) =>
-        db.prepare('INSERT INTO setlist_items (setlist_id, position, post_id) VALUES (?, ?, ?)').bind(id, position, postId),
-      ),
-    ]);
-    if (!updated?.meta.changes) throw new HttpError(404, 'Setlist not found');
-    return (await listSetlists(db, true)).find((setlist) => setlist.id === id)!;
-  } catch (err) {
-    if (isUniqueViolation(err)) throw new HttpError(409, 'Slug already in use', { slug: 'Already used by another setlist' });
-    throw err;
-  }
-}
-
-export async function deleteSetlist(db: D1Database, id: number): Promise<void> {
-  const result = await db.prepare('DELETE FROM setlists WHERE id = ?').bind(id).run();
-  if (!result.meta.changes) throw new HttpError(404, 'Setlist not found');
-}
-
 export async function stats(db: D1Database) {
   const row = await db
     .prepare(
@@ -710,23 +566,19 @@ export interface DatabaseBackup {
     posts: Row[];
     site_settings: Row[];
     login_attempts: Row[];
-    setlists: Row[];
-    setlist_items: Row[];
     post_revisions: Row[];
   };
   media_keys: string[];
 }
 
 export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promise<DatabaseBackup> {
-  const [categories, artists, albums, posts, siteSettings, loginAttempts, setlists, setlistItems, revisions] = await Promise.all([
+  const [categories, artists, albums, posts, siteSettings, loginAttempts, revisions] = await Promise.all([
     db.prepare('SELECT * FROM categories ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM artists ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM albums ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM posts ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM site_settings ORDER BY key').all<Row>(),
     db.prepare('SELECT * FROM login_attempts ORDER BY id').all<Row>(),
-    db.prepare('SELECT * FROM setlists ORDER BY id').all<Row>(),
-    db.prepare('SELECT * FROM setlist_items ORDER BY setlist_id, position').all<Row>(),
     db.prepare('SELECT * FROM post_revisions ORDER BY id').all<Row>(),
   ]);
   return {
@@ -740,8 +592,6 @@ export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promi
       posts: posts.results,
       site_settings: siteSettings.results,
       login_attempts: loginAttempts.results,
-      setlists: setlists.results,
-      setlist_items: setlistItems.results,
       post_revisions: revisions.results,
     },
     media_keys: mediaKeys,
@@ -751,10 +601,8 @@ export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promi
 export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): Promise<void> {
   const tables = backup.tables;
   const statements: D1PreparedStatement[] = [
-    db.prepare('DELETE FROM setlist_items'),
     db.prepare('DELETE FROM post_revisions'),
     db.prepare('DELETE FROM posts'),
-    db.prepare('DELETE FROM setlists'),
     db.prepare('DELETE FROM albums'),
     db.prepare('DELETE FROM artists'),
     db.prepare('DELETE FROM categories'),
@@ -794,8 +642,6 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
   );
   insertJson('site_settings', ['key', 'value', 'updated_at'], tables.site_settings);
   insertJson('login_attempts', ['id', 'ip', 'created_at'], tables.login_attempts);
-  insertJson('setlists', ['id', 'name', 'slug', 'description', 'is_public', 'created_at', 'updated_at'], tables.setlists);
-  insertJson('setlist_items', ['setlist_id', 'position', 'post_id'], tables.setlist_items);
   insertJson('post_revisions', ['id', 'post_id', 'snapshot', 'created_at'], tables.post_revisions);
   await db.batch(statements);
 }

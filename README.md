@@ -31,7 +31,6 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 📱 Installable PWA with an offline fallback page
 - 🔎 SQLite FTS5 search across titles, artists, tags and lyrics · Artists · tags
 - 💿 Albums linked to artists and songs, with cover photos served from private R2
-- 🎶 Public setlists with a performance mode navigable by swipe, touch and arrow keys
 - 🧭 SEO: server-rendered song metadata, `sitemap.xml`, `robots.txt`, and `/llms.txt`
 - 📄 Public privacy policy and terms of use
 
@@ -39,7 +38,6 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🔐 Password login (Argon2id hash, signed HttpOnly cookie, rate-limited, Cloudflare Turnstile verification)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
 - 🗂 Full artist management · drafts & publishing · featured songs · view counts
-- 🎶 Setlist editor with public/private visibility and a reorderable performance running order
 - 🖼 Album cover uploads to private R2 storage, served through the app
 - 💾 Create and restore database backups in private R2, including linked album artwork
 - 📥 Import `.cho`/ChordPro text and Guitar Pro 3–7 files · restore earlier song revisions
@@ -257,12 +255,10 @@ All responses are JSON. Admin routes require the session cookie.
 | GET | `/api/posts/:slug` | One published song |
 | POST | `/api/views/:slug` | Count a view |
 | GET | `/api/tags`, `/api/artists` | Tag / artist indexes |
-| GET | `/api/setlists`, `/api/setlists/:slug` | Public setlists |
 | POST | `/api/auth/login` · `/api/auth/logout` | `{username, password}` |
 | GET | `/api/auth/me` | Current admin |
 | GET | `/api/admin/stats` | Dashboard numbers |
 | GET/PUT | `/api/admin/settings` | Read/update GA4 and Microsoft Clarity IDs |
-| GET/POST/PUT/DELETE | `/api/admin/setlists` and `/api/admin/setlists/:id` | Manage ordered setlists |
 | GET/POST | `/api/admin/artists` | List / create artists |
 | PUT/DELETE | `/api/admin/artists/:id` | Rename / delete artists (remove or reassign their albums first) |
 | POST | `/api/admin/album-art` | Upload an album-art image (JPEG, PNG, WebP or AVIF; max 5 MB) |
@@ -301,9 +297,9 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 Artists are now the primary browsing and admin taxonomy. Manage names under **Admin → Artists**, then link artists to songs in the editor; the public Artist index lists artists with published songs. Existing category tables, assignments, and API routes remain in place to avoid data loss, but categories are no longer the main browsing UI.
 
-## Setlists, album art and migrations
+## Album art and migrations
 
-The `0002_song_features.sql` migration adds FTS5 search, setlists, song revision snapshots and album-art keys. Migration `0005_song_instrument.sql` adds the per-song guitar/ukulele choice and preserves existing songs identified by ukulele tuning. Apply migrations locally or remotely with `npm run db:migrate:local` / `npm run db:migrate:remote` before deploying code that uses them. Setlist management is under `/admin/setlists`; public setlists open in performance mode with swipe, arrow-key and previous/next navigation.
+The `0002_song_features.sql` migration historically added FTS5 search, song revision snapshots, album-art keys, and setlist tables. Migration `0005_song_instrument.sql` adds the per-song guitar/ukulele choice and preserves existing songs identified by ukulele tuning. Migration `0006_remove_setlists.sql` permanently drops the former setlist tables and their data; existing backups remain restorable, but any setlist data in them is ignored. Apply migrations locally or remotely with `npm run db:migrate:local` / `npm run db:migrate:remote` before deploying code that uses them.
 
 The `0003_tracking_settings.sql` migration adds persistent analytics settings. Use the admin **Settings** page for a GA4 measurement ID (`G-...`) and/or a Microsoft Clarity project ID. Arbitrary scripts are rejected. Optional trackers load only after visitors accept the analytics prompt; visitors may reject or reopen their choice via **Cookie settings** in the footer.
 
@@ -311,7 +307,7 @@ Album-art uploads use the `ALBUM_ART` R2 binding described above. The upload end
 
 The editor accepts `.cho`, `.pro` and text ChordPro files. Guitar Pro `.gp3`–`.gp7` and `.gpx` files are parsed by bundled alphaTab and converted to embedded alphaTex notation. Each saved song update stores a revision; use **Revision history** in the editor to restore a snapshot.
 
-`/sitemap.xml` lists published songs, public setlists, and public landing/legal pages. `/llms.txt` describes the public songbook. Public routes update canonical, description, Open Graph, and Twitter metadata; admin pages are marked `noindex`. The privacy and terms pages in [legal.ts](./src/views/legal.ts) are general drafts for this application, not legal advice—review them against the operator’s actual practices and jurisdiction before relying on them.
+`/sitemap.xml` lists published songs and public landing/legal pages. `/llms.txt` describes the public songbook. Public routes update canonical, description, Open Graph, and Twitter metadata; admin pages are marked `noindex`. The privacy and terms pages in [legal.ts](./src/views/legal.ts) are general drafts for this application, not legal advice—review them against the operator’s actual practices and jurisdiction before relying on them.
 
 ## Contributing
 
