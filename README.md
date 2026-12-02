@@ -7,7 +7,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 
 [Live site](https://chords.sostarko.me) · [Content format](docs/CONTENT_FORMAT.md) · [Report a bug](https://github.com/ivansostarko/chords-app/issues)
 
-[![CI](https://github.com/ivansostarko/chords-app/actions/workflows/ci.yml/badge.svg)](https://github.com/ivansostarko/chords-app/actions/workflows/ci.yml)
+
 ![License: GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-blue)
 ![Cloudflare Pages](https://img.shields.io/badge/hosted%20on-Cloudflare%20Pages-f38020)
 

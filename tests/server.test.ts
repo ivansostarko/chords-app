@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { normalizeTags, slugify } from '../shared/slug';
 import { HttpError } from '../server/http';
 import { plainLyrics } from '../server/seo';
-import { validateAlbum, validateArtist, validateCategory, validatePost, validateTrackingSettings } from '../server/validate';
+import {
+  validateAlbum,
+  validateArtist,
+  validateCategory,
+  validatePost,
+  validateSongComment,
+  validateSongRating,
+  validateTrackingSettings,
+} from '../server/validate';
 import { toFts5Query } from '../shared/search';
 
 describe('slugify', () => {
@@ -92,6 +100,25 @@ describe('validateTrackingSettings', () => {
       google_analytics_id: '<script>track()</script>',
       microsoft_clarity_id: '',
     })).toThrow(HttpError);
+  });
+});
+
+describe('song feedback validation', () => {
+  it('accepts ratings from 1 to 5 and bounded comments', () => {
+    expect(validateSongRating({
+      rating: 5,
+      voter_id: '7f4e3a18-462d-4fc6-9c18-46aa96de7f20',
+    })).toEqual({ rating: 5, voter_id: '7f4e3a18-462d-4fc6-9c18-46aa96de7f20' });
+    expect(validateSongComment({ nickname: '  Alex ', content: '  Great arrangement! ' })).toEqual({
+      nickname: 'Alex',
+      content: 'Great arrangement!',
+    });
+  });
+
+  it('rejects invalid stars, identifiers, empty comments, and oversized fields', () => {
+    expect(() => validateSongRating({ rating: 6, voter_id: 'not-a-uuid' })).toThrow(HttpError);
+    expect(() => validateSongComment({ nickname: ' ', content: 'Hello' })).toThrow(HttpError);
+    expect(() => validateSongComment({ nickname: 'A'.repeat(41), content: 'B'.repeat(2001) })).toThrow(HttpError);
   });
 });
 

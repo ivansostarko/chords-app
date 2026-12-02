@@ -137,6 +137,30 @@ export function validateTrackingSettings(input: TrackingSettings): TrackingSetti
   return { google_analytics_id, microsoft_clarity_id };
 }
 
+export function validateSongRating(input: unknown): { rating: number; voter_id: string } {
+  const errors: Errors = {};
+  const value = typeof input === 'object' && input !== null ? input as Record<string, unknown> : {};
+  const rating = value.rating;
+  if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    errors.rating = 'Must be a whole number from 1 to 5';
+  }
+  const voter_id = str(value.voter_id, 36, 'voter_id', errors, true);
+  if (voter_id && !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(voter_id)) {
+    errors.voter_id = 'Must be a valid browser identifier';
+  }
+  fail(errors);
+  return { rating: rating as number, voter_id };
+}
+
+export function validateSongComment(input: unknown): { nickname: string; content: string } {
+  const errors: Errors = {};
+  const value = typeof input === 'object' && input !== null ? input as Record<string, unknown> : {};
+  const nickname = str(value.nickname, 40, 'nickname', errors, true);
+  const content = str(value.content, 2000, 'content', errors, true);
+  fail(errors);
+  return { nickname, content };
+}
+
 export function validatePost(input: PostInput): CleanPost {
   const e: Errors = {};
   const title = str(input?.title, 160, 'title', e, true);

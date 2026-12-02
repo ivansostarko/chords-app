@@ -7,6 +7,8 @@ import type {
   PostInput,
   PostRevision,
   PostSummary,
+  SongComment,
+  SongRatingSummary,
   TrackingSettings,
 } from '../shared/types';
 import { toFts5Query } from '../shared/search';
@@ -226,6 +228,85 @@ export async function getPostBySlug(db: D1Database, slug: string, publishedOnly 
     .bind(slug)
     .first<Row>();
   return row ? toPost(row) : null;
+}
+
+export async function getSongFeedback(db: D1Database, postId: number): Promise<{
+  rating: SongRatingSummary;
+  comments: SongComment[];
+  comment_count: number;
+}> {
+  const [ratingResult, commentResult, commentCountResult] = await db.batch([
+    db
+      .prepare('SELECT ROUND(COALESCE(AVG(rating), 0), 1) AS average, COUNT(*) AS count FROM song_ratings WHERE post_id = ?')
+      .bind(postId),
+    db
+      .prepare('SELECT id, nickname, content, created_at FROM song_comments WHERE post_id = ? ORDER BY created_at DESC, id DESC LIMIT 50')
+      .bind(postId),
+    db.prepare('SELECT COUNT(*) AS count FROM song_comments WHERE post_id = ?').bind(postId),
+  ]);
+  const rating = ratingResult?.results?.[0] as SongRatingSummary | undefined;
+  const commentCount = commentCountResult?.results?.[0] as { count: number } | undefined;
+  return {
+    rating: rating ?? { average: 0, count: 0 },
+    comments: (commentResult?.results ?? []) as SongComment[],
+    comment_count: commentCount?.count ?? 0,
+  };
+}
+
+export async function saveSongRating(
+  db: D1Database,
+  postId: number,
+  voterId: string,
+  rating: number,
+): Promise<SongRatingSummary> {
+  await db
+    .prepare(
+      `INSERT INTO song_ratings (post_id, voter_id, rating) VALUES (?, ?, ?)
+       ON CONFLICT(post_id, voter_id) DO UPDATE SET rating = excluded.rating, updated_at = ?`,
+    )
+    .bind(postId, voterId, rating, now())
+    .run();
+  const row = await db
+    .prepare('SELECT ROUND(COALESCE(AVG(rating), 0), 1) AS average, COUNT(*) AS count FROM song_ratings WHERE post_id = ?')
+    .bind(postId)
+    .first<SongRatingSummary>();
+  return row ?? { average: 0, count: 0 };
+}
+
+export async function createSongComment(
+  db: D1Database,
+  postId: number,
+  nickname: string,
+  content: string,
+): Promise<SongComment> {
+  const row = await db
+    .prepare('INSERT INTO song_comments (post_id, nickname, content) VALUES (?, ?, ?) RETURNING id, nickname, content, created_at')
+    .bind(postId, nickname, content)
+    .first<SongComment>();
+  if (!row) throw new Error('Could not create song comment');
+  return row;
+}
+
+export async function consumeFeedbackRateLimit(
+  db: D1Database,
+  ipHash: string,
+  action: 'rating' | 'comment',
+  nowSeconds: number,
+  windowSeconds: number,
+  maxRequests: number,
+): Promise<boolean> {
+  const windowStart = nowSeconds - (nowSeconds % windowSeconds);
+  const [, result] = await db.batch([
+    db.prepare('DELETE FROM feedback_rate_limits WHERE window_start < ?').bind(nowSeconds - 86_400),
+    db
+      .prepare(
+        `INSERT INTO feedback_rate_limits (ip_hash, action, window_start, count) VALUES (?, ?, ?, 1)
+         ON CONFLICT(ip_hash, action, window_start) DO UPDATE SET count = count + 1
+         WHERE count < ?`,
+      )
+      .bind(ipHash, action, windowStart, maxRequests),
+  ]);
+  return (result?.meta.changes ?? 0) > 0;
 }
 
 export async function getPostById(db: D1Database, id: number): Promise<Post | null> {
@@ -567,12 +648,14 @@ export interface DatabaseBackup {
     site_settings: Row[];
     login_attempts: Row[];
     post_revisions: Row[];
+    song_ratings?: Row[];
+    song_comments?: Row[];
   };
   media_keys: string[];
 }
 
 export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promise<DatabaseBackup> {
-  const [categories, artists, albums, posts, siteSettings, loginAttempts, revisions] = await Promise.all([
+  const [categories, artists, albums, posts, siteSettings, loginAttempts, revisions, ratings, comments] = await Promise.all([
     db.prepare('SELECT * FROM categories ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM artists ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM albums ORDER BY id').all<Row>(),
@@ -580,6 +663,8 @@ export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promi
     db.prepare('SELECT * FROM site_settings ORDER BY key').all<Row>(),
     db.prepare('SELECT * FROM login_attempts ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM post_revisions ORDER BY id').all<Row>(),
+    db.prepare('SELECT * FROM song_ratings ORDER BY post_id, voter_id').all<Row>(),
+    db.prepare('SELECT * FROM song_comments ORDER BY id').all<Row>(),
   ]);
   return {
     format: 'chords-app-database-backup',
@@ -593,6 +678,8 @@ export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promi
       site_settings: siteSettings.results,
       login_attempts: loginAttempts.results,
       post_revisions: revisions.results,
+      song_ratings: ratings.results,
+      song_comments: comments.results,
     },
     media_keys: mediaKeys,
   };
@@ -601,6 +688,9 @@ export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promi
 export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): Promise<void> {
   const tables = backup.tables;
   const statements: D1PreparedStatement[] = [
+    db.prepare('DELETE FROM song_comments'),
+    db.prepare('DELETE FROM song_ratings'),
+    db.prepare('DELETE FROM feedback_rate_limits'),
     db.prepare('DELETE FROM post_revisions'),
     db.prepare('DELETE FROM posts'),
     db.prepare('DELETE FROM albums'),
@@ -643,5 +733,7 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
   insertJson('site_settings', ['key', 'value', 'updated_at'], tables.site_settings);
   insertJson('login_attempts', ['id', 'ip', 'created_at'], tables.login_attempts);
   insertJson('post_revisions', ['id', 'post_id', 'snapshot', 'created_at'], tables.post_revisions);
+  insertJson('song_ratings', ['post_id', 'voter_id', 'rating', 'created_at', 'updated_at'], tables.song_ratings ?? []);
+  insertJson('song_comments', ['id', 'post_id', 'nickname', 'content', 'created_at'], tables.song_comments ?? []);
   await db.batch(statements);
 }

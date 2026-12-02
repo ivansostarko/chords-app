@@ -1,4 +1,4 @@
-import type { Post } from '../../shared/types';
+import type { Post, SongComment, SongRatingSummary } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { renderDiagrams } from '../render/diagrams';
 import { mountSheet, type MountedSheet } from '../render/mount';
@@ -54,6 +54,7 @@ export function songView(): View {
   let sheet: MountedSheet | null = null;
   let scrollRaf = 0;
   let closeChordTooltip = () => {};
+  let feedbackActive = true;
   const cleanups: (() => void)[] = [];
 
   const stopScroll = () => {
@@ -64,6 +65,7 @@ export function songView(): View {
 
   return {
     destroy() {
+      feedbackActive = false;
       sheet?.destroy();
       stopScroll();
       closeChordTooltip();
@@ -71,6 +73,7 @@ export function songView(): View {
     },
 
     async render(outlet, ctx) {
+      feedbackActive = true;
       const slug = ctx.params.slug!;
       let post = readPreloaded(slug);
       if (!post) {
@@ -176,10 +179,146 @@ export function songView(): View {
               <div class="sheet ${prefs.columns ? 'sheet--columns' : ''}" id="sheet" style="--sheet-size:${prefs.fontSize}px"></div>
               ${p.notes ? html`<aside class="song-notes"><h2>Notes</h2><p>${p.notes}</p></aside>` : ''}
               ${video ? html`<section class="song-video"><h2>Video</h2><div class="video-frame"><iframe src="${video}" title="Video for ${p.title}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></section>` : ''}
+              <section class="song-feedback" id="song-feedback" aria-label="Song ratings and comments">
+                <h2>Rate this song</h2>
+                <p class="feedback-summary" data-rating-summary aria-live="polite">Loading ratings…</p>
+                <div class="rating-stars" role="group" aria-label="Rate this song from 1 to 5 stars">
+                  ${[1, 2, 3, 4, 5].map((rating) => html`<button class="rating-star" type="button" data-rating="${rating}" aria-label="Rate ${rating} out of 5 stars" aria-pressed="false">★</button>`)}
+                </div>
+                <p class="feedback-status" data-rating-status role="status" aria-live="polite"></p>
+                <h2>Comments <span class="feedback-count" data-comment-count>(0)</span></h2>
+                <form class="comment-form" data-comment-form>
+                  <div class="field">
+                    <label for="comment-nickname">Nickname</label>
+                    <input id="comment-nickname" name="nickname" maxlength="40" autocomplete="nickname" required />
+                  </div>
+                  <div class="field">
+                    <label for="comment-content">Comment</label>
+                    <textarea id="comment-content" name="content" rows="4" maxlength="2000" required></textarea>
+                  </div>
+                  <button class="btn btn-primary" type="submit">Post comment</button>
+                </form>
+                <p class="feedback-status" data-comment-status role="status" aria-live="polite"></p>
+                <ol class="song-comments" data-comments aria-label="Song comments"></ol>
+              </section>
               <p class="song-footer muted">${p.published_at ? `Published ${formatDate(p.published_at)}` : ''}${p.updated_at !== p.published_at ? ` · Updated ${formatDate(p.updated_at)}` : ''}</p>
             </div>
           </article>`,
       );
+
+      const feedbackSection = $('#song-feedback', outlet)!;
+      const ratingSummary = $('[data-rating-summary]', feedbackSection)!;
+      const ratingStatus = $('[data-rating-status]', feedbackSection)!;
+      const commentStatus = $('[data-comment-status]', feedbackSection)!;
+      const commentCount = $('[data-comment-count]', feedbackSection)!;
+      const commentsList = $('[data-comments]', feedbackSection)!;
+      let songComments: SongComment[] = [];
+      let commentTotal = 0;
+      let feedbackRevision = 0;
+      const getStoredRating = () => {
+        const rating = store.get<number>(`rating:${p.slug}`, 0);
+        return Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : 0;
+      };
+      const setRatingSelection = (rating: number) => {
+        $$('.rating-star', feedbackSection).forEach((button) => {
+          const selected = Number(button.dataset.rating) <= rating;
+          button.classList.toggle('is-selected', selected);
+          button.setAttribute('aria-pressed', String(Number(button.dataset.rating) === rating));
+        });
+      };
+      const updateRatingSummary = (summary: SongRatingSummary) => {
+        ratingSummary.textContent = summary.count
+          ? `${summary.average.toFixed(1)} out of 5 · ${summary.count} ${summary.count === 1 ? 'rating' : 'ratings'}`
+          : 'No ratings yet';
+      };
+      const renderComments = () => {
+        commentCount.textContent = `(${commentTotal})`;
+        setHTML(
+          commentsList,
+          songComments.length
+            ? html`${songComments.map((comment) => html`
+                <li class="song-comment">
+                  <div class="song-comment-head"><strong>${comment.nickname}</strong><time datetime="${comment.created_at}">${formatDate(comment.created_at)}</time></div>
+                  <p>${comment.content}</p>
+                </li>`)}`
+            : html`<li class="song-comments-empty muted">No comments yet. Be the first to comment.</li>`,
+        );
+      };
+      const getVoterId = () => {
+        const key = 'songRatingVoterId';
+        let id = store.get<string>(key, '');
+        if (!/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(id)) {
+          id = crypto.randomUUID();
+          store.set(key, id);
+        }
+        return id;
+      };
+      setRatingSelection(getStoredRating());
+      const onRatingClick = async (event: Event) => {
+        const button = (event.target as Element).closest<HTMLButtonElement>('[data-rating]');
+        if (!button || button.disabled) return;
+        const rating = Number(button.dataset.rating);
+        if (rating === getStoredRating()) return;
+        const buttons = $$('.rating-star', feedbackSection) as HTMLButtonElement[];
+        buttons.forEach((star) => (star.disabled = true));
+        ratingStatus.textContent = '';
+        try {
+          const result = await api.rateSong(p.slug, rating, getVoterId());
+          if (!feedbackActive) return;
+          feedbackRevision++;
+          store.set(`rating:${p.slug}`, rating);
+          setRatingSelection(rating);
+          updateRatingSummary(result.rating);
+          ratingStatus.textContent = 'Thanks for rating this song.';
+        } catch (error) {
+          if (feedbackActive) ratingStatus.textContent = error instanceof Error ? error.message : 'Could not submit rating.';
+        } finally {
+          buttons.forEach((star) => (star.disabled = false));
+        }
+      };
+      const commentForm = $('[data-comment-form]', feedbackSection) as HTMLFormElement;
+      const onCommentSubmit = async (event: SubmitEvent) => {
+        event.preventDefault();
+        const submit = $('button[type="submit"]', commentForm) as HTMLButtonElement;
+        const values = new FormData(commentForm);
+        submit.disabled = true;
+        commentStatus.textContent = '';
+        try {
+          const result = await api.commentSong(
+            p.slug,
+            String(values.get('nickname') ?? ''),
+            String(values.get('content') ?? ''),
+          );
+          if (!feedbackActive) return;
+          feedbackRevision++;
+          songComments = result.feedback.comments;
+          commentTotal = result.feedback.comment_count;
+          renderComments();
+          commentForm.reset();
+          commentStatus.textContent = 'Your comment has been posted.';
+        } catch (error) {
+          if (feedbackActive) commentStatus.textContent = error instanceof Error ? error.message : 'Could not post comment.';
+        } finally {
+          submit.disabled = false;
+        }
+      };
+      feedbackSection.addEventListener('click', onRatingClick);
+      commentForm.addEventListener('submit', onCommentSubmit);
+      cleanups.push(
+        () => feedbackSection.removeEventListener('click', onRatingClick),
+        () => commentForm.removeEventListener('submit', onCommentSubmit),
+      );
+      renderComments();
+      const requestRevision = feedbackRevision;
+      void api.feedback(p.slug).then((feedback) => {
+        if (!feedbackActive || feedbackRevision !== requestRevision) return;
+        updateRatingSummary(feedback.rating);
+        songComments = feedback.comments;
+        commentTotal = feedback.comment_count;
+        renderComments();
+      }).catch((error: unknown) => {
+        if (feedbackActive) ratingSummary.textContent = error instanceof Error ? error.message : 'Could not load feedback.';
+      });
 
       const sheetEl = $('#sheet', outlet)!;
       const diagramsEl = $('#diagrams', outlet)!;

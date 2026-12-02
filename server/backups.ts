@@ -32,6 +32,14 @@ function parseBackup(value: unknown): DatabaseBackup {
       throw new HttpError(422, `Backup table "${name}" is invalid`);
     }
   }
+  for (const name of ['song_ratings', 'song_comments'] as const) {
+    if (
+      value.tables[name] !== undefined &&
+      (!Array.isArray(value.tables[name]) || value.tables[name].some((row) => !isRecord(row)))
+    ) {
+      throw new HttpError(422, `Backup table "${name}" is invalid`);
+    }
+  }
   if (!Array.isArray(value.media_keys) || value.media_keys.some((key) => typeof key !== 'string' || !MEDIA_KEY_PATTERN.test(key))) {
     throw new HttpError(422, 'Backup media list is invalid');
   }

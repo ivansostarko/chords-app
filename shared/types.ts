@@ -58,6 +58,24 @@ export interface Post extends PostSummary {
   created_at: string;
 }
 
+export interface SongRatingSummary {
+  average: number;
+  count: number;
+}
+
+export interface SongComment {
+  id: number;
+  nickname: string;
+  content: string;
+  created_at: string;
+}
+
+export interface SongFeedback {
+  rating: SongRatingSummary;
+  comments: SongComment[];
+  comment_count: number;
+}
+
 /** Payload accepted by POST/PUT /api/admin/posts */
 export interface PostInput {
   title: string;

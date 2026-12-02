@@ -12,6 +12,9 @@ import type {
   PostRevision,
   ArtistInput,
   SiteInfo,
+  SongComment,
+  SongFeedback,
+  SongRatingSummary,
   TrackingSettings,
   BackupSummary,
 } from '../shared/types';
@@ -78,6 +81,23 @@ export const api = {
   category: (slug: string) => request<Category>('GET', `/api/categories/${encodeURIComponent(slug)}`),
   posts: (p: PostListParams = {}) => request<Paginated<PostSummary>>('GET', `/api/posts${qs({ ...p })}`),
   post: (slug: string) => request<Post>('GET', `/api/posts/${encodeURIComponent(slug)}`),
+  feedback: (slug: string) => request<SongFeedback>('GET', `/api/posts/${encodeURIComponent(slug)}/feedback`),
+  rateSong: (slug: string, rating: number, voter_id: string) =>
+    request<{ type: 'rating'; rating: SongRatingSummary }>('POST', `/api/posts/${encodeURIComponent(slug)}/feedback`, {
+      type: 'rating',
+      rating,
+      voter_id,
+    }),
+  commentSong: (slug: string, nickname: string, content: string) =>
+    request<{ type: 'comment'; comment: SongComment; feedback: SongFeedback }>(
+      'POST',
+      `/api/posts/${encodeURIComponent(slug)}/feedback`,
+      {
+      type: 'comment',
+      nickname,
+      content,
+      },
+    ),
   view: (slug: string) => request<{ ok: boolean }>('POST', `/api/views/${encodeURIComponent(slug)}`),
   tags: () => request<{ tag: string; count: number }[]>('GET', '/api/tags'),
   artists: () => request<ArtistSummary[]>('GET', '/api/artists'),
