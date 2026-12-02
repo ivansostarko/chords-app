@@ -1,5 +1,11 @@
 import type { Env } from './env';
 import { HttpError } from './http';
+import { setWASMModules } from 'argon2-wasm-edge';
+import argon2WASM from 'argon2-wasm-edge/wasm/argon2.wasm';
+import blake2bWASM from 'argon2-wasm-edge/wasm/blake2b.wasm';
+import { timingSafeEqual, verifyPasswordHash } from './password';
+
+setWASMModules({ argon2WASM, blake2bWASM });
 
 /**
  * Stateless admin sessions: an HMAC-SHA256 signed cookie `chords_session`
@@ -19,14 +25,6 @@ function fromB64url(s: string): Uint8Array {
   const pad = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4);
   const bin = atob(pad);
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
-}
-
-/** Constant-time comparison of two byte arrays. */
-export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
-  let diff = a.length ^ b.length;
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  return diff === 0;
 }
 
 async function hmacKey(secret: string): Promise<CryptoKey> {
@@ -81,22 +79,6 @@ export function sessionCookie(request: Request, token: string, maxAge: number): 
 
 export function clearSessionCookie(request: Request): string {
   return sessionCookie(request, '', 0);
-}
-
-/** Verifies a password against `pbkdf2:iterations:salt:hash` (see scripts/hash-password.mjs). `$` separators are also accepted. */
-export async function verifyPasswordHash(password: string, stored: string): Promise<boolean> {
-  const [algo, iterStr, saltB64, hashB64] = stored.trim().split(/[:$]/);
-  if (algo !== 'pbkdf2' || !iterStr || !saltB64 || !hashB64) return false;
-  const iterations = Number(iterStr);
-  if (!Number.isInteger(iterations) || iterations < 10_000 || iterations > 100_000) return false;
-  const expected = fromB64url(hashB64);
-  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: fromB64url(saltB64), iterations },
-    key,
-    expected.length * 8,
-  );
-  return timingSafeEqual(new Uint8Array(bits), expected);
 }
 
 export async function checkCredentials(env: Env, username: string, password: string): Promise<boolean> {

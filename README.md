@@ -29,7 +29,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 📈 SEO: server-rendered meta/OG tags & JSON-LD per song, `sitemap.xml`, `rss.xml`, `robots.txt`
 
 **For you (admin)**
-- 🔐 Password login (PBKDF2 hash in env vars, signed HttpOnly cookie, rate-limited)
+- 🔐 Password login (Argon2id hash in env vars, signed HttpOnly cookie, rate-limited)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
 - 🗂 Category management (colours, ordering) · drafts & publishing · featured songs · view counts
 
@@ -110,13 +110,15 @@ Wrangler reads `.env` in local development. In production, set them in **Cloudfl
 | Variable | Required | Description |
 |---|---|---|
 | `ADMIN_USERNAME` | no (default `admin`) | Admin login name |
-| `ADMIN_PASSWORD_HASH` | **yes** in production | Output of `npm run hash-password -- "…"` (PBKDF2-SHA256, 100k iterations) |
+| `ADMIN_PASSWORD_HASH` | **yes** in production | Output of `npm run hash-password -- "…"` (Argon2id, 19 MiB memory, 2 iterations) |
 | `ADMIN_PASSWORD` | local only | Plain password fallback for local dev; ignored when a hash is set. **Never use in production.** |
 | `SESSION_SECRET` | **yes** | ≥ 32 random chars; signs session cookies. Rotating it logs everyone out. |
 | `SESSION_TTL_HOURS` | no (168) | Session lifetime |
 | `SITE_NAME` | no | Shown in header, titles, RSS |
 | `SITE_DESCRIPTION` | no | Tagline + meta description |
 | `SITE_URL` | no | Canonical URL used in sitemap/RSS/OG, e.g. `https://chords.sostarko.me` |
+
+Existing PBKDF2 hashes are not accepted. When upgrading, generate a new Argon2id hash and replace the `ADMIN_PASSWORD_HASH` secret in Cloudflare.
 
 Non-secret defaults live in `wrangler.toml` under `[vars]`; `.env` / dashboard values override them.
 
@@ -220,7 +222,7 @@ Validation errors return `422 {error, details: {field: message}}`; slug conflict
 
 ## Security
 
-- Passwords are never stored in plain text in production (PBKDF2-SHA256 hash, constant-time compare).
+- Passwords are never stored in plain text in production (Argon2id hash, constant-time compare).
 - Sessions: HMAC-SHA256 signed, `HttpOnly; Secure; SameSite=Strict` cookie; cross-origin writes are rejected.
 - Login is rate-limited (5 failures / 15 min per IP, stored in D1).
 - All user text is HTML-escaped; strict Content-Security-Policy (`script-src 'self'`) on all pages.
@@ -239,7 +241,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 | `npm test` / `npm run check` | Unit tests / typecheck + tests |
 | `npm run db:migrate:local\|remote` | Apply D1 migrations |
 | `npm run db:seed:local\|remote` | Load demo content |
-| `npm run hash-password -- "pw"` | Generate `ADMIN_PASSWORD_HASH` |
+| `npm run hash-password -- "pw"` | Generate an Argon2id `ADMIN_PASSWORD_HASH` |
 | `npm run deploy` | Build and deploy with Wrangler |
 
 ## Roadmap ideas
