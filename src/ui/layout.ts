@@ -28,7 +28,7 @@ export function renderChrome(site: SiteInfo): void {
         <nav class="main-nav" aria-label="Main">
           <a href="/songs" data-nav="/songs">Songs</a>
           <a href="/artists" data-nav="/artists">Artists</a>
-          <a href="/categories" data-nav="/categories">Categories</a>
+          <a href="/setlists" data-nav="/setlists">Setlists</a>
         </nav>
         <form class="header-search" role="search" action="/songs">
           <label class="sr-only" for="q">Search songs</label>

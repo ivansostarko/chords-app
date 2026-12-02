@@ -35,6 +35,39 @@ export function loadAlphaTab(): Promise<AlphaTab> {
   return loader;
 }
 
+export async function importGuitarPro(file: File): Promise<string> {
+  const at = await loadAlphaTab();
+  const bytes = await file.arrayBuffer();
+  const target = document.createElement('div');
+  const api = new at.AlphaTabApi(target, {
+    core: { fontDirectory: `${BASE}font/`, engine: 'svg' },
+    player: { enablePlayer: false },
+  } as unknown as AlphaTabNs.Settings);
+  try {
+    return await new Promise<string>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('Guitar Pro import timed out')), 30_000);
+      api.error.on((error: Error) => {
+        window.clearTimeout(timeout);
+        reject(new Error(`Could not import Guitar Pro file: ${error.message}`));
+      });
+      api.scoreLoaded.on((score) => {
+        window.clearTimeout(timeout);
+        try {
+          resolve(new at.exporter.AlphaTexExporter().exportToString(score));
+        } catch (error) {
+          reject(error);
+        }
+      });
+      if (!api.load(bytes)) {
+        window.clearTimeout(timeout);
+        reject(new Error('Unsupported or invalid Guitar Pro file'));
+      }
+    });
+  } finally {
+    api.destroy();
+  }
+}
+
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }

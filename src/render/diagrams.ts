@@ -19,10 +19,13 @@ interface GuitarDb {
   chords: Record<string, DbChord[]>;
 }
 
-let dbPromise: Promise<GuitarDb> | null = null;
-function loadDb(): Promise<GuitarDb> {
-  dbPromise ??= import('@tombatossals/chords-db/lib/guitar.json').then((m) => (m.default ?? m) as unknown as GuitarDb);
-  return dbPromise;
+const dbPromises: Partial<Record<'guitar' | 'ukulele', Promise<GuitarDb>>> = {};
+function loadDb(instrument: 'guitar' | 'ukulele'): Promise<GuitarDb> {
+  dbPromises[instrument] ??=
+    instrument === 'ukulele'
+      ? import('@tombatossals/chords-db/lib/ukulele.json').then((m) => (m.default ?? m) as unknown as GuitarDb)
+      : import('@tombatossals/chords-db/lib/guitar.json').then((m) => (m.default ?? m) as unknown as GuitarDb);
+  return dbPromises[instrument]!;
 }
 
 const DB_KEY: Record<string, string> = {
@@ -45,26 +48,109 @@ const SUFFIX_ALIASES: Record<string, string> = {
 export interface Voicing {
   name: string;
   positions: DbPosition[];
+  strings: number;
 }
 
-export async function findVoicing(name: string): Promise<Voicing | null> {
+const NOTE: Record<string, number> = {
+  C: 0, 'B#': 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, Fb: 4, 'E#': 5, F: 5,
+  'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11, Cb: 11,
+};
+const CHORD_INTERVALS: Record<string, number[]> = {
+  major: [0, 4, 7], minor: [0, 3, 7], '7': [0, 4, 7, 10], maj7: [0, 4, 7, 11],
+  m7: [0, 3, 7, 10], m7b5: [0, 3, 6, 10], sus2: [0, 2, 7], sus4: [0, 5, 7],
+  dim: [0, 3, 6], dim7: [0, 3, 6, 9], aug: [0, 4, 8], add9: [0, 2, 4, 7],
+  madd9: [0, 2, 3, 7], '69': [0, 2, 4, 7, 9], mmaj7: [0, 3, 7, 11],
+};
+
+function tuningNotes(tuning: string): { instrument: 'guitar' | 'ukulele'; notes: number[] } | null {
+  const instrument = /ukulele/i.test(tuning) ? 'ukulele' : 'guitar';
+  const source = tuning.match(/\(([^)]*)\)/)?.[1] ?? tuning;
+  const tokens = source.match(/[A-G](?:#|b)?/gi) ?? [];
+  const notes = tokens.map((token) => NOTE[token[0]!.toUpperCase() + token.slice(1)]).filter((n) => n !== undefined);
+  if (instrument === 'ukulele' && notes.length !== 4) return { instrument, notes: [7, 0, 4, 9] };
+  if (instrument === 'ukulele' && notes.length === 4) return { instrument, notes };
+  if (notes.length !== 6) return null;
+  return { instrument, notes };
+}
+
+function generatedPositions(root: number, intervals: number[], tuning: number[], bass?: number): DbPosition[] {
+  const tones = new Set(intervals.map((interval) => (root + interval) % 12));
+  const choices = tuning.map((open) => [-1, ...Array.from({ length: 13 }, (_, fret) => fret).filter((fret) => tones.has((open + fret) % 12))]);
+  const matches: { frets: number[]; score: number }[] = [];
+  const current: number[] = [];
+  const visit = (string: number) => {
+    if (string === choices.length) {
+      const sounding = current.filter((fret) => fret >= 0);
+      if (sounding.length < Math.min(3, tuning.length)) return;
+      const played = new Set(current.map((fret, index) => (fret < 0 ? -1 : (tuning[index]! + fret) % 12)));
+      const missing = [...tones].filter((tone) => !played.has(tone)).length;
+      const fretted = current.filter((fret) => fret > 0);
+      const span = fretted.length ? Math.max(...fretted) - Math.min(...fretted) : 0;
+      if (span > 4) return;
+      const lowest = current.find((fret) => fret >= 0);
+      const bassPenalty = bass !== undefined && lowest !== undefined && (tuning[current.indexOf(lowest)]! + lowest) % 12 !== bass ? 4 : 0;
+      const score = missing * 30 + span * 4 + fretted.reduce((sum, fret) => sum + fret, 0) + current.filter((fret) => fret < 0).length * 2 + bassPenalty;
+      matches.push({ frets: [...current], score });
+      return;
+    }
+    for (const fret of choices[string]!) {
+      current.push(fret);
+      visit(string + 1);
+      current.pop();
+    }
+  };
+  visit(0);
+  matches.sort((a, b) => a.score - b.score);
+  const unique = new Set<string>();
+  return matches
+    .filter(({ frets }) => {
+      const key = frets.join(',');
+      if (unique.has(key)) return false;
+      unique.add(key);
+      return true;
+    })
+    .slice(0, 5)
+    .map(({ frets }) => {
+      const positive = frets.filter((fret) => fret > 0);
+      return { frets, fingers: frets.map(() => 0), baseFret: positive.length ? Math.max(1, Math.min(...positive)) : 1, barres: [] };
+    });
+}
+
+export async function findVoicing(name: string, tuning = 'Standard (E A D G B E)'): Promise<Voicing | null> {
   const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(name.replace('♯', '#').replace('♭', 'b'));
   if (!m) return null;
   const key = DB_KEY[m[1]! + m[2]!];
   if (!key) return null;
-  const db = await loadDb();
-  const list = db.chords[key];
-  if (!list) return null;
+  const parsedTuning = tuningNotes(tuning);
   const rawSuffix = m[3] ?? '';
   const suffix = SUFFIX_ALIASES[rawSuffix] ?? rawSuffix;
   const bass = m[4];
 
+  const standardTuning =
+    parsedTuning?.instrument === 'ukulele'
+      ? '7,0,4,9'
+      : parsedTuning?.instrument === 'guitar'
+        ? '4,9,2,7,11,4'
+        : '';
+  if (parsedTuning && parsedTuning.notes.join(',') !== standardTuning) {
+    const root = NOTE[m[1]! + m[2]!];
+    const intervals = CHORD_INTERVALS[suffix];
+    if (root === undefined || !intervals) return null;
+    const bassNote = bass ? NOTE[bass] : undefined;
+    const positions = generatedPositions(root, intervals, parsedTuning.notes, bassNote);
+    return positions.length ? { name, positions, strings: parsedTuning.notes.length } : null;
+  }
+
+  const instrument = parsedTuning?.instrument ?? 'guitar';
+  const db = await loadDb(instrument);
+  const list = db.chords[key];
+  if (!list) return null;
   let found: DbChord | undefined;
   if (bass && suffix === 'major') found = list.find((c) => c.suffix === `/${bass}`);
   if (bass && suffix === 'minor') found = list.find((c) => c.suffix === `m/${bass}`);
   found ??= list.find((c) => c.suffix === suffix);
   if (!found) return null;
-  return { name, positions: found.positions };
+  return { name, positions: found.positions, strings: instrument === 'ukulele' ? 4 : 6 };
 }
 
 export interface DiagramColors {
@@ -75,10 +161,10 @@ export interface DiagramColors {
 }
 
 /** Renders diagrams for `chords` into `container`. Click a diagram to cycle voicings. */
-export async function renderDiagrams(container: HTMLElement, chords: string[], colors: DiagramColors): Promise<void> {
+export async function renderDiagrams(container: HTMLElement, chords: string[], colors: DiagramColors, tuning?: string): Promise<void> {
   const { SVGuitarChord } = await import('svguitar');
   container.innerHTML = '';
-  const voicings = await Promise.all(chords.map((c) => findVoicing(c)));
+  const voicings = await Promise.all(chords.map((c) => findVoicing(c, tuning)));
 
   chords.forEach((name, i) => {
     const v = voicings[i];
@@ -103,18 +189,18 @@ export async function renderDiagrams(container: HTMLElement, chords: string[], c
       card.appendChild(target);
       const fingers: [number, number | 'x' | 0, string?][] = [];
       pos.frets.forEach((fret, s) => {
-        const string = 6 - s; // db index 0 = low E; svguitar string 1 = high e
+        const string = v.strings - s;
         if (fret === -1) fingers.push([string, 'x']);
         else if (fret === 0) fingers.push([string, 0]);
         else if (!pos.barres.includes(fret)) fingers.push([string, fret, pos.fingers[s] ? String(pos.fingers[s]) : undefined]);
       });
       const barres = pos.barres.map((fret) => {
-        const strings = pos.frets.map((f, s) => (f === fret ? 6 - s : null)).filter((s): s is number => s !== null);
+        const strings = pos.frets.map((f, s) => (f === fret ? v.strings - s : null)).filter((s): s is number => s !== null);
         return { fret, fromString: Math.max(...strings), toString: Math.min(...strings), text: '1' };
       });
       new SVGuitarChord(target)
         .configure({
-          strings: 6,
+          strings: v.strings,
           frets: 4,
           position: pos.baseFret,
           title: name,

@@ -14,15 +14,15 @@ export function adminPostsView(): View {
       setTitle('Songs', site.name);
       const q = ctx.query;
       const status = (q.get('status') as 'all' | 'draft' | 'published') || 'all';
-      const category = q.get('category') ?? '';
+      const artist = q.get('artist') ?? '';
       const search = q.get('q') ?? '';
       const sort = (q.get('sort') as 'updated' | 'title' | 'popular') || 'updated';
       const page = Number(q.get('page')) || 1;
 
       const main = adminLayout(outlet, '/admin/posts', html`<div class="admin-loading">Loading…</div>`);
-      const [cats, list] = await Promise.all([
-        api.admin.categories(),
-        api.admin.posts({ status, category, q: search, sort, page }),
+      const [artists, list] = await Promise.all([
+        api.admin.artists(),
+        api.admin.posts({ status, artist, q: search, sort, page }),
       ]).catch(handleAdminError);
 
       setHTML(
@@ -37,10 +37,9 @@ export function adminPostsView(): View {
             <select name="status" aria-label="Status">
               ${['all', 'published', 'draft'].map((s) => html`<option value="${s}" ${s === status ? 'selected' : ''}>${s[0]!.toUpperCase() + s.slice(1)}</option>`)}
             </select>
-            <select name="category" aria-label="Category">
-              <option value="">All categories</option>
-              <option value="none" ${category === 'none' ? 'selected' : ''}>Uncategorised</option>
-              ${cats.map((c) => html`<option value="${c.id}" ${String(c.id) === category ? 'selected' : ''}>${c.name}</option>`)}
+            <select name="artist" aria-label="Artist">
+              <option value="">All artists</option>
+              ${artists.map((a) => html`<option value="${a.artist}" ${a.artist === artist ? 'selected' : ''}>${a.artist}</option>`)}
             </select>
             <select name="sort" aria-label="Sort">
               <option value="updated" ${sort === 'updated' ? 'selected' : ''}>Last edited</option>
@@ -50,12 +49,12 @@ export function adminPostsView(): View {
           </form>
           ${list.items.length
             ? html`<div class="table-wrap"><table class="table">
-                <thead><tr><th>Title</th><th class="hide-sm">Category</th><th>Status</th><th class="hide-sm">Views</th><th class="hide-sm">Edited</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th>Title</th><th class="hide-sm">Artist</th><th>Status</th><th class="hide-sm">Views</th><th class="hide-sm">Edited</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   ${list.items.map(
                     (p) => html`<tr>
-                      <td><a href="/admin/posts/${p.id}" class="strong">${p.title}</a>${p.featured ? html` <span class="star">${icon('star', 12)}</span>` : ''}<div class="muted small">${p.artist}</div></td>
-                      <td class="hide-sm">${p.category_name ? html`<span class="chip" style="--c:${p.category_color}">${p.category_name}</span>` : html`<span class="muted">—</span>`}</td>
+                      <td><a href="/admin/posts/${p.id}" class="strong">${p.title}</a>${p.featured ? html` <span class="star">${icon('star', 12)}</span>` : ''}</td>
+                      <td class="hide-sm">${p.artist || html`<span class="muted">—</span>`}</td>
                       <td><span class="status status--${p.status}">${p.status}</span></td>
                       <td class="hide-sm">${p.views}</td>
                       <td class="hide-sm muted">${formatDate(p.updated_at)}</td>

@@ -1,13 +1,14 @@
-import type { Category, Paginated, Post, PostSummary } from '../shared/types';
+import type { Category, Paginated, Post, PostInput, PostRevision, PostSummary, Setlist, SetlistSummary } from '../shared/types';
+import { toFts5Query } from '../shared/search';
 import { HttpError } from './http';
-import type { CleanCategory, CleanPost } from './validate';
+import type { CleanCategory, CleanPost, CleanSetlist } from './validate';
 
 // ── Row mapping ───────────────────────────────────────────────────────────────
 type Row = Record<string, unknown>;
 
 const SUMMARY_COLUMNS = `
   p.id, p.title, p.slug, p.artist, p.category_id, p.song_key, p.capo, p.difficulty,
-  p.tags, p.status, p.featured, p.views, p.published_at, p.updated_at,
+  p.tags, p.status, p.featured, p.views, p.published_at, p.updated_at, p.album_art_key,
   c.name AS category_name, c.slug AS category_slug, c.color AS category_color`;
 
 const FULL_COLUMNS = `${SUMMARY_COLUMNS},
@@ -23,6 +24,7 @@ function toSummary(r: Row): PostSummary {
     category_name: (r.category_name as string | null) ?? null,
     category_slug: (r.category_slug as string | null) ?? null,
     category_color: (r.category_color as string | null) ?? null,
+    album_art_key: (r.album_art_key as string | null) ?? '',
     song_key: r.song_key as string,
     capo: r.capo as number,
     difficulty: r.difficulty as PostSummary['difficulty'],
@@ -168,9 +170,13 @@ export async function listPosts(db: D1Database, q: PostQuery): Promise<Paginated
   }
   if (q.featured) where.push('p.featured = 1');
   if (q.q) {
-    const term = `%${likeEscape(q.q.trim())}%`;
-    where.push("(p.title LIKE ? ESCAPE '\\' OR p.artist LIKE ? ESCAPE '\\' OR p.tags LIKE ? ESCAPE '\\' OR p.content LIKE ? ESCAPE '\\')");
-    params.push(term, term, term, term);
+    const ftsQuery = toFts5Query(q.q);
+    if (ftsQuery) {
+      where.push('p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?)');
+      params.push(ftsQuery);
+    } else {
+      where.push('0');
+    }
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const from = 'FROM posts p LEFT JOIN categories c ON c.id = p.category_id';
@@ -222,12 +228,12 @@ export async function createPost(db: D1Database, p: CleanPost): Promise<Post> {
   try {
     const row = await db
       .prepare(
-        `INSERT INTO posts (title, slug, artist, category_id, content, content_format, song_key, capo, tuning, tempo,
+        `INSERT INTO posts (title, slug, artist, category_id, album_art_key, content, content_format, song_key, capo, tuning, tempo,
            difficulty, video_url, notes, tags, status, featured, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       )
       .bind(
-        p.title, p.slug, p.artist, p.category_id, p.content, p.content_format, p.song_key, p.capo, p.tuning, p.tempo,
+        p.title, p.slug, p.artist, p.category_id, p.album_art_key, p.content, p.content_format, p.song_key, p.capo, p.tuning, p.tempo,
         p.difficulty, p.video_url, p.notes, p.tags, p.status, p.featured, publishedAt,
       )
       .first<{ id: number }>();
@@ -241,20 +247,31 @@ export async function createPost(db: D1Database, p: CleanPost): Promise<Post> {
 export async function updatePost(db: D1Database, id: number, p: CleanPost): Promise<Post> {
   await assertCategoryExists(db, p.category_id);
   try {
-    const res = await db
-      .prepare(
-        `UPDATE posts SET title = ?, slug = ?, artist = ?, category_id = ?, content = ?, content_format = ?, song_key = ?,
+    const [history, res] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO post_revisions (post_id, snapshot)
+           SELECT id, json_object(
+             'title', title, 'slug', slug, 'artist', artist, 'category_id', category_id, 'album_art_key', album_art_key,
+             'content', content, 'content_format', content_format, 'song_key', song_key, 'capo', capo, 'tuning', tuning,
+             'tempo', tempo, 'difficulty', difficulty, 'video_url', video_url, 'notes', notes, 'tags', tags,
+             'status', status, 'featured', featured
+           ) FROM posts WHERE id = ?`,
+        )
+        .bind(id),
+      db.prepare(
+        `UPDATE posts SET title = ?, slug = ?, artist = ?, category_id = ?, album_art_key = ?, content = ?, content_format = ?, song_key = ?,
            capo = ?, tuning = ?, tempo = ?, difficulty = ?, video_url = ?, notes = ?, tags = ?, status = ?, featured = ?,
            published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, ?) ELSE published_at END,
            updated_at = ?
          WHERE id = ?`,
-      )
-      .bind(
-        p.title, p.slug, p.artist, p.category_id, p.content, p.content_format, p.song_key, p.capo, p.tuning, p.tempo,
-        p.difficulty, p.video_url, p.notes, p.tags, p.status, p.featured, p.status, now(), now(), id,
-      )
-      .run();
+      ).bind(
+        p.title, p.slug, p.artist, p.category_id, p.album_art_key, p.content, p.content_format, p.song_key, p.capo,
+        p.tuning, p.tempo, p.difficulty, p.video_url, p.notes, p.tags, p.status, p.featured, p.status, now(), now(), id,
+      ),
+    ]);
     if (!res.meta.changes) throw new HttpError(404, 'Post not found');
+    if (!history.meta.changes) throw new HttpError(404, 'Post not found');
     return (await getPostById(db, id))!;
   } catch (err) {
     if (isUniqueViolation(err)) throw new HttpError(409, 'Slug already in use', { slug: 'Already used by another post' });
@@ -278,14 +295,176 @@ export async function listTags(db: D1Database): Promise<{ tag: string; count: nu
   return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
-export async function listArtists(db: D1Database): Promise<{ artist: string; count: number }[]> {
+export async function listArtists(db: D1Database, includeDrafts = false): Promise<{ artist: string; count: number }[]> {
+  const publishedFilter = includeDrafts ? '' : "AND status = 'published'";
   const { results } = await db
     .prepare(
-      `SELECT artist, COUNT(*) AS count FROM posts WHERE status = 'published' AND artist != ''
+      `SELECT artist, COUNT(*) AS count FROM posts WHERE artist != '' ${publishedFilter}
        GROUP BY artist COLLATE NOCASE ORDER BY artist COLLATE NOCASE`,
     )
     .all<{ artist: string; count: number }>();
   return results;
+}
+
+export async function listPostRevisions(db: D1Database, postId: number): Promise<PostRevision[]> {
+  const { results } = await db
+    .prepare('SELECT id, snapshot, created_at FROM post_revisions WHERE post_id = ? ORDER BY id DESC LIMIT 50')
+    .bind(postId)
+    .all<{ id: number; snapshot: string; created_at: string }>();
+  return results.map((row) => ({
+    id: row.id,
+    created_at: row.created_at,
+    snapshot: JSON.parse(row.snapshot) as PostInput,
+  }));
+}
+
+export async function getPostRevision(db: D1Database, postId: number, revisionId: number): Promise<PostInput> {
+  const row = await db
+    .prepare('SELECT snapshot FROM post_revisions WHERE post_id = ? AND id = ?')
+    .bind(postId, revisionId)
+    .first<{ snapshot: string }>();
+  if (!row) throw new HttpError(404, 'Revision not found');
+  return JSON.parse(row.snapshot) as PostInput;
+}
+
+function setlistSummary(row: Row): SetlistSummary {
+  return {
+    id: row.id as number,
+    name: row.name as string,
+    slug: row.slug as string,
+    description: row.description as string,
+    is_public: Boolean(row.is_public),
+    song_count: row.song_count as number,
+    updated_at: row.updated_at as string,
+  };
+}
+
+export async function listSetlists(db: D1Database, includePrivate = false): Promise<SetlistSummary[]> {
+  const where = includePrivate ? '' : 'WHERE s.is_public = 1';
+  const { results } = await db
+    .prepare(
+      `SELECT s.*, COUNT(CASE WHEN p.status = 'published' THEN 1 END) AS song_count
+       FROM setlists s
+       LEFT JOIN setlist_items si ON si.setlist_id = s.id
+       LEFT JOIN posts p ON p.id = si.post_id
+       ${where}
+       GROUP BY s.id ORDER BY s.name COLLATE NOCASE`,
+    )
+    .all<Row>();
+  return results.map(setlistSummary);
+}
+
+export async function getPublicSetlist(db: D1Database, slug: string): Promise<Setlist | null> {
+  const row = await db
+    .prepare(
+      `SELECT s.*, COUNT(CASE WHEN p.status = 'published' THEN 1 END) AS song_count
+       FROM setlists s
+       LEFT JOIN setlist_items si ON si.setlist_id = s.id
+       LEFT JOIN posts p ON p.id = si.post_id
+       WHERE s.slug = ? AND s.is_public = 1
+       GROUP BY s.id`,
+    )
+    .bind(slug)
+    .first<Row>();
+  if (!row) return null;
+  const summary = setlistSummary(row);
+  const { results } = await db
+    .prepare(
+      `SELECT ${SUMMARY_COLUMNS}
+       FROM setlist_items si JOIN posts p ON p.id = si.post_id
+       LEFT JOIN categories c ON c.id = p.category_id
+       WHERE si.setlist_id = ? AND p.status = 'published'
+       ORDER BY si.position`,
+    )
+    .bind(summary.id)
+    .all<Row>();
+  return { ...summary, songs: results.map(toSummary) };
+}
+
+export async function getAdminSetlist(db: D1Database, id: number): Promise<Setlist> {
+  const row = await db
+    .prepare(
+      `SELECT s.*, COUNT(p.id) AS song_count
+       FROM setlists s LEFT JOIN setlist_items si ON si.setlist_id = s.id
+       LEFT JOIN posts p ON p.id = si.post_id
+       WHERE s.id = ? GROUP BY s.id`,
+    )
+    .bind(id)
+    .first<Row>();
+  if (!row) throw new HttpError(404, 'Setlist not found');
+  const summary = setlistSummary(row);
+  const { results } = await db
+    .prepare(
+      `SELECT ${SUMMARY_COLUMNS}
+       FROM setlist_items si JOIN posts p ON p.id = si.post_id
+       LEFT JOIN categories c ON c.id = p.category_id
+       WHERE si.setlist_id = ? ORDER BY si.position`,
+    )
+    .bind(id)
+    .all<Row>();
+  return { ...summary, songs: results.map(toSummary) };
+}
+
+async function assertSetlistPostsExist(db: D1Database, postIds: number[]): Promise<void> {
+  if (!postIds.length) return;
+  const placeholders = postIds.map(() => '?').join(', ');
+  const { results } = await db
+    .prepare(`SELECT id FROM posts WHERE id IN (${placeholders})`)
+    .bind(...postIds)
+    .all<{ id: number }>();
+  if (results.length !== postIds.length) {
+    throw new HttpError(422, 'Validation failed', { post_ids: 'Every song must exist and appear only once' });
+  }
+}
+
+async function insertSetlistItems(db: D1Database, setlistId: number, postIds: number[]): Promise<void> {
+  if (postIds.length) {
+    await db.batch(
+      postIds.map((postId, position) =>
+        db.prepare('INSERT INTO setlist_items (setlist_id, position, post_id) VALUES (?, ?, ?)').bind(setlistId, position, postId),
+      ),
+    );
+  }
+}
+
+export async function createSetlist(db: D1Database, input: CleanSetlist): Promise<SetlistSummary> {
+  await assertSetlistPostsExist(db, input.post_ids);
+  try {
+    const row = await db
+      .prepare('INSERT INTO setlists (name, slug, description, is_public) VALUES (?, ?, ?, ?) RETURNING id')
+      .bind(input.name, input.slug, input.description, input.is_public)
+      .first<{ id: number }>();
+    await insertSetlistItems(db, row!.id, input.post_ids);
+    return (await listSetlists(db, true)).find((setlist) => setlist.id === row!.id)!;
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new HttpError(409, 'Slug already in use', { slug: 'Already used by another setlist' });
+    throw err;
+  }
+}
+
+export async function updateSetlist(db: D1Database, id: number, input: CleanSetlist): Promise<SetlistSummary> {
+  await assertSetlistPostsExist(db, input.post_ids);
+  try {
+    const [updated] = await db.batch([
+      db
+        .prepare('UPDATE setlists SET name = ?, slug = ?, description = ?, is_public = ?, updated_at = ? WHERE id = ?')
+        .bind(input.name, input.slug, input.description, input.is_public, now(), id),
+      db.prepare('DELETE FROM setlist_items WHERE setlist_id = ?').bind(id),
+      ...input.post_ids.map((postId, position) =>
+        db.prepare('INSERT INTO setlist_items (setlist_id, position, post_id) VALUES (?, ?, ?)').bind(id, position, postId),
+      ),
+    ]);
+    if (!updated?.meta.changes) throw new HttpError(404, 'Setlist not found');
+    return (await listSetlists(db, true)).find((setlist) => setlist.id === id)!;
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new HttpError(409, 'Slug already in use', { slug: 'Already used by another setlist' });
+    throw err;
+  }
+}
+
+export async function deleteSetlist(db: D1Database, id: number): Promise<void> {
+  const result = await db.prepare('DELETE FROM setlists WHERE id = ?').bind(id).run();
+  if (!result.meta.changes) throw new HttpError(404, 'Setlist not found');
 }
 
 export async function stats(db: D1Database) {
@@ -295,9 +474,9 @@ export async function stats(db: D1Database) {
          (SELECT COUNT(*) FROM posts) AS posts,
          (SELECT COUNT(*) FROM posts WHERE status = 'published') AS published,
          (SELECT COUNT(*) FROM posts WHERE status = 'draft') AS drafts,
-         (SELECT COUNT(*) FROM categories) AS categories,
+         (SELECT COUNT(DISTINCT artist) FROM posts WHERE artist != '') AS artists,
          (SELECT COALESCE(SUM(views), 0) FROM posts) AS views`,
     )
-    .first<{ posts: number; published: number; drafts: number; categories: number; views: number }>();
+    .first<{ posts: number; published: number; drafts: number; artists: number; views: number }>();
   return row!;
 }

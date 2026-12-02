@@ -20,18 +20,21 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 **For readers**
 - 🎼 **Chords over lyrics** rendered by [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) — ChordPro, "chords over words" and Ultimate-Guitar formats
 - 🔁 **Key-aware transposition** (G +3 → Bb, not A#), remembered per song
-- 🖐 **Chord diagrams** for every chord in the song ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
+- 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
 - 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
 - ⌨️ Keyboard shortcuts: `[` `]` transpose · `-` `=` size · `s` scroll · `d` diagrams · `c` columns · `/` search
 - 🌗 Dark ("stage") and light ("paper") themes, fully responsive, accessible
-- 🔎 Search across titles, artists, tags and lyrics · categories · tags · artist index
+- 🔎 SQLite FTS5 search across titles, artists, tags and lyrics · Artists · tags
+- 🎶 Public setlists with a performance mode navigable by swipe, touch and arrow keys
 - 📈 SEO: server-rendered meta/OG tags & JSON-LD per song, `sitemap.xml`, `rss.xml`, `robots.txt`
 
 **For you (admin)**
 - 🔐 Password login (Argon2id hash in env vars, signed HttpOnly cookie, rate-limited)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
-- 🗂 Category management (colours, ordering) · drafts & publishing · featured songs · view counts
+- 🗂 Artist index · drafts & publishing · featured songs · view counts
+- 🖼 Album-art uploads to private R2 storage, served through the app
+- 📥 Import `.cho`/ChordPro text and Guitar Pro 3–7 files · restore earlier song revisions
 
 ## Why these libraries?
 
@@ -124,14 +127,15 @@ Non-secret defaults live in `wrangler.toml` under `[vars]`; `.env` / dashboard v
 
 ## Deploying to Cloudflare Pages (free)
 
-### 1. Create the database
+### 1. Create the database and album-art bucket
 
 ```bash
 npx wrangler login
 npx wrangler d1 create chords-db
+npx wrangler r2 bucket create chords-album-art
 ```
 
-Copy the printed `database_id` into `wrangler.toml`, then:
+Copy the printed D1 `database_id` into `wrangler.toml`. The R2 binding is configured there as `ALBUM_ART`; create the named bucket before deploying. Apply migrations after that:
 
 ```bash
 npm run db:migrate:remote
@@ -204,19 +208,21 @@ All responses are JSON. Admin routes require the session cookie.
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/site` | Site name/description/url |
-| GET | `/api/categories` | Categories with published song counts |
-| GET | `/api/categories/:slug` | One category |
+| GET | `/api/categories` | Legacy category API (retained for existing data) |
 | GET | `/api/posts?q=&category=&tag=&artist=&featured=1&sort=recent\|title\|popular&page=&pageSize=` | Published songs (paginated) |
 | GET | `/api/posts/:slug` | One published song |
 | POST | `/api/views/:slug` | Count a view |
 | GET | `/api/tags`, `/api/artists` | Tag / artist indexes |
+| GET | `/api/setlists`, `/api/setlists/:slug` | Public setlists |
 | POST | `/api/auth/login` · `/api/auth/logout` | `{username, password}` |
 | GET | `/api/auth/me` | Current admin |
 | GET | `/api/admin/stats` | Dashboard numbers |
-| GET/POST | `/api/admin/categories` | List / create |
-| PUT/DELETE | `/api/admin/categories/:id` | Update / delete (songs become uncategorised) |
-| GET/POST | `/api/admin/posts?status=all\|draft\|published&category=<id\|none>&q=&sort=&page=` | List / create |
+| GET/POST/PUT/DELETE | `/api/admin/setlists` and `/api/admin/setlists/:id` | Manage ordered setlists |
+| POST | `/api/admin/album-art` | Upload an album-art image (JPEG, PNG, WebP or AVIF; max 5 MB) |
+| GET/POST | `/api/admin/posts?status=all\|draft\|published&artist=&q=&sort=&page=` | List / create |
 | GET/PUT/DELETE | `/api/admin/posts/:id` | Read / update / delete |
+| GET | `/api/admin/posts/:id/revisions` | List song revisions |
+| POST | `/api/admin/posts/:id/revisions/:revisionId` | Restore a previous version |
 
 Validation errors return `422 {error, details: {field: message}}`; slug conflicts `409`.
 
@@ -244,15 +250,17 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 | `npm run hash-password -- "pw"` | Generate an Argon2id `ADMIN_PASSWORD_HASH` |
 | `npm run deploy` | Build and deploy with Wrangler |
 
-## Roadmap ideas
+## Artists and legacy categories
 
-- Full-text search with SQLite FTS5
-- Setlists / playlists and a "performance mode" (swipe between songs)
-- Image uploads (album art) via R2
-- Ukulele / alternate-tuning diagrams (chords-db includes ukulele data)
-- Import from `.cho` / Guitar Pro files (alphaTab can read GP3–7)
-- Revision history for songs
-- Multi-user roles
+Artists are now the primary browsing and admin taxonomy. Enter an artist on each song; the public Artist index and admin artist list are generated from song metadata. Existing category tables, assignments, and API routes remain in place to avoid data loss, but categories are no longer the main browsing UI.
+
+## Setlists, album art and migrations
+
+The `0002_song_features.sql` migration adds FTS5 search, setlists, song revision snapshots and album-art keys. Apply it locally or remotely with `npm run db:migrate:local` / `npm run db:migrate:remote` before deploying code that uses it. Setlist management is under `/admin/setlists`; public setlists open in performance mode with swipe, arrow-key and previous/next navigation.
+
+Album-art objects use the `ALBUM_ART` R2 binding configured in `wrangler.toml`. Create the bucket with `npx wrangler r2 bucket create chords-album-art`. The upload endpoint validates image type and size, uses generated object names, and exposes images through `/media/:key` rather than a public R2 URL.
+
+The editor accepts `.cho`, `.pro` and text ChordPro files. Guitar Pro `.gp3`–`.gp7` and `.gpx` files are parsed by bundled alphaTab and converted to embedded alphaTex notation. Each saved song update stores a revision; use **Revision history** in the editor to restore a snapshot.
 
 ## Contributing
 

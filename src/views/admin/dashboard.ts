@@ -32,7 +32,7 @@ export function dashboardView(): View {
           <div class="stats">
             <a class="stat" href="/admin/posts?status=published"><span class="stat-n">${t.published}</span><span>Published</span></a>
             <a class="stat" href="/admin/posts?status=draft"><span class="stat-n">${t.drafts}</span><span>Drafts</span></a>
-            <a class="stat" href="/admin/categories"><span class="stat-n">${t.categories}</span><span>Categories</span></a>
+            <a class="stat" href="/admin/artists"><span class="stat-n">${t.artists}</span><span>Artists</span></a>
             <div class="stat"><span class="stat-n">${t.views}</span><span>Total views</span></div>
           </div>
           <div class="admin-cols">

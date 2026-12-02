@@ -2,13 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { normalizeTags, slugify } from '../shared/slug';
 import { HttpError } from '../server/http';
 import { plainLyrics } from '../server/seo';
-import { validateCategory, validatePost } from '../server/validate';
+import { validateCategory, validatePost, validateSetlist } from '../server/validate';
+import { toFts5Query } from '../shared/search';
 
 describe('slugify', () => {
   it('handles Croatian and other diacritics', () => {
     expect(slugify('Čudna Šuma – Đurđevac')).toBe('cudna-suma-durdevac');
     expect(slugify('  Rock & Roll!! ')).toBe('rock-and-roll');
     expect(slugify('Straße')).toBe('strasse');
+  });
+
+  describe('toFts5Query', () => {
+    it('creates safe prefix terms and ignores punctuation', () => {
+      expect(toFts5Query('  guitars & Lyrics! ')).toBe('"guitars"* AND "Lyrics"*');
+      expect(toFts5Query('***')).toBe('');
+      expect(toFts5Query('one two three four five six seven eight nine ten eleven twelve thirteen').split(' AND ')).toHaveLength(12);
+    });
   });
   it('normalises tag lists', () => {
     expect(normalizeTags('Rock, rock ,90s,, Folk Rock')).toEqual(['rock', '90s', 'folk-rock']);
@@ -37,6 +46,20 @@ describe('validateCategory', () => {
   it('requires a hex colour', () => {
     expect(() => validateCategory({ name: 'X', color: 'red' })).toThrow(HttpError);
     expect(validateCategory({ name: 'Blues Rock' }).slug).toBe('blues-rock');
+  });
+});
+
+describe('validateSetlist', () => {
+  it('creates a slug and preserves song order', () => {
+    expect(validateSetlist({ name: 'Friday Show', post_ids: [4, 2], is_public: false })).toMatchObject({
+      slug: 'friday-show',
+      is_public: 0,
+      post_ids: [4, 2],
+    });
+  });
+
+  it('rejects duplicate song IDs', () => {
+    expect(() => validateSetlist({ name: 'Duplicate', post_ids: [2, 2] })).toThrow(HttpError);
   });
 });
 

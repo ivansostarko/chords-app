@@ -29,6 +29,7 @@ export interface PostSummary {
   category_name: string | null;
   category_slug: string | null;
   category_color: string | null;
+  album_art_key: string;
   song_key: string;
   capo: number;
   difficulty: Difficulty;
@@ -56,6 +57,7 @@ export interface PostInput {
   slug?: string;
   artist?: string;
   category_id?: number | null;
+  album_art_key?: string;
   content?: string;
   content_format?: ContentFormat;
   song_key?: string;
@@ -76,6 +78,34 @@ export interface CategoryInput {
   description?: string;
   color?: string;
   sort_order?: number;
+}
+
+export interface SetlistSummary {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  is_public: boolean;
+  song_count: number;
+  updated_at: string;
+}
+
+export interface Setlist extends SetlistSummary {
+  songs: PostSummary[];
+}
+
+export interface SetlistInput {
+  name: string;
+  slug?: string;
+  description?: string;
+  is_public?: boolean;
+  post_ids: number[];
+}
+
+export interface PostRevision {
+  id: number;
+  created_at: string;
+  snapshot: PostInput;
 }
 
 export interface Paginated<T> {

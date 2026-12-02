@@ -122,9 +122,13 @@ Full reference: <https://alphatab.net/docs/alphatex/introduction>. alphaTex bloc
 |---|---|
 | Key | Original key. Displayed and used to choose sharps/flats when transposing. |
 | Capo | 0–12. Shown on the song page. Chords are written as shapes you play. |
-| Tuning | Free text; presets offered. |
+| Tuning | Free text; guitar presets plus `Ukulele (G C E A)` are offered. Standard guitar and ukulele voicings use chords-db. Other recognized six-string tunings generate chord shapes from the tuning notes. |
 | Tags | Comma separated; normalised to lowercase slugs (`Folk Rock` → `folk-rock`). |
 | Notes | Plain text — strumming patterns, tips. Line breaks are preserved. |
 | Video | YouTube or Vimeo URL, embedded privacy-friendly (`youtube-nocookie.com`, Vimeo `dnt=1`). |
 | Featured | Shows the song on the home page. |
 | Status | Drafts are only visible in the admin. |
+
+## Importing files
+
+Use **Import .cho / Guitar Pro** in the editor. `.cho`, `.pro` and `.txt` files are loaded as text into the ChordPro editor. Guitar Pro `.gp3`–`.gp7` and `.gpx` files are parsed in the browser by alphaTab and converted to an alphaTex tab block; imported notation is retained with the song body and rendered by alphaTab.

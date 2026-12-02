@@ -1,7 +1,8 @@
 import { ChordProFormatter, ChordsOverWordsParser, UltimateGuitarParser } from 'chordsheetjs';
-import type { Category, ContentFormat, Post, PostInput } from '../../../shared/types';
+import type { ContentFormat, Post, PostInput, PostRevision } from '../../../shared/types';
 import { slugify } from '../../../shared/slug';
 import { api, ApiError } from '../../api';
+import { importGuitarPro } from '../../render/alphatab';
 import { mountSheet, type MountedSheet } from '../../render/mount';
 import { splitSegments } from '../../render/segments';
 import { navigate, type View } from '../../router';
@@ -15,7 +16,8 @@ import { adminLayout, handleAdminError, requireAuth } from './shell';
 const KEYS = ['', 'C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B',
   'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
 const TUNINGS = ['Standard (E A D G B E)', 'Drop D (D A D G B E)', 'Half step down (Eb Ab Db Gb Bb Eb)',
-  'Full step down (D G C F A D)', 'Open G (D G D G B D)', 'Open D (D A D F# A D)', 'DADGAD (D A D G A D)'];
+  'Full step down (D G C F A D)', 'Open G (D G D G B D)', 'Open D (D A D F# A D)', 'DADGAD (D A D G A D)',
+  'Ukulele (G C E A)'];
 
 const SNIPPETS: Record<string, { label: string; text: string; cursor?: number }> = {
   verse: { label: 'Verse', text: '{start_of_verse: Verse 1}\n\n{end_of_verse}\n', cursor: 26 },
@@ -46,7 +48,7 @@ const HELP = html`
     </div>
   </details>`;
 
-function editorForm(p: Partial<Post>, cats: Category[]) {
+function editorForm(p: Partial<Post>, revisions: PostRevision[]) {
   const opt = (v: string, cur: string | undefined, label = v) => html`<option value="${v}" ${v === (cur ?? '') ? 'selected' : ''}>${label}</option>`;
   return html`
     <form class="editor" id="editor" novalidate>
@@ -72,9 +74,7 @@ function editorForm(p: Partial<Post>, cats: Category[]) {
           <div class="field-grid">
             <label class="field span-2"><span>Title *</span><input name="title" value="${p.title ?? ''}" required maxlength="160" /><em class="field-error" data-for="title"></em></label>
             <label class="field"><span>Artist</span><input name="artist" value="${p.artist ?? ''}" maxlength="120" list="artist-list" /><datalist id="artist-list"></datalist></label>
-            <label class="field"><span>Category</span>
-              <select name="category_id"><option value="">— None —</option>${cats.map((c) => opt(String(c.id), p.category_id ? String(p.category_id) : '', c.name))}</select>
-              <em class="field-error" data-for="category_id"></em></label>
+            <input type="hidden" name="category_id" value="${p.category_id ?? ''}" />
           </div>
 
           <div class="content-head">
@@ -89,6 +89,7 @@ function editorForm(p: Partial<Post>, cats: Category[]) {
               </select>
             </label>
             <button type="button" class="chip-btn" data-act="convert" ${p.content_format && p.content_format !== 'chordpro' ? '' : 'hidden'}>Convert → ChordPro</button>
+            <label class="chip-btn import-file">Import .cho / Guitar Pro<input type="file" data-act="import" accept=".cho,.pro,.txt,.gp,.gp3,.gp4,.gp5,.gp6,.gp7,.gpx" /></label>
           </div>
           <textarea name="content" class="content-input" spellcheck="false" placeholder="{start_of_verse}
 [G]Write your [C]lyrics with [D]chords here
@@ -102,6 +103,11 @@ function editorForm(p: Partial<Post>, cats: Category[]) {
               <label class="field"><span>Key</span><select name="song_key">${KEYS.map((k) => opt(k, p.song_key, k || '—'))}</select></label>
               <label class="field"><span>Capo</span><select name="capo">${Array.from({ length: 13 }, (_, i) => opt(String(i), String(p.capo ?? 0), i ? `Fret ${i}` : 'No capo'))}</select></label>
               <label class="field"><span>Tuning</span><input name="tuning" value="${p.tuning ?? TUNINGS[0]}" list="tuning-list" maxlength="80" /><datalist id="tuning-list">${TUNINGS.map((t) => html`<option value="${t}"></option>`)}</datalist></label>
+              <label class="field span-2"><span>Album art</span><input type="hidden" name="album_art_key" value="${p.album_art_key ?? ''}" />
+                <input type="file" data-act="album-art" accept="image/jpeg,image/png,image/webp,image/avif" />
+                <small class="muted">JPEG, PNG, WebP or AVIF; maximum 5 MB.</small>
+                <span id="album-art-preview">${p.album_art_key ? html`<img class="album-art-preview" src="/media/${p.album_art_key}" alt="Album art preview" />` : ''}</span>
+              </label>
               <label class="field"><span>Tempo (bpm)</span><input name="tempo" type="number" min="20" max="400" value="${p.tempo ?? ''}" /><em class="field-error" data-for="tempo"></em></label>
               <label class="field"><span>Difficulty</span><select name="difficulty">${opt('beginner', p.difficulty, 'Beginner')}${opt('intermediate', p.difficulty, 'Intermediate')}${opt('advanced', p.difficulty, 'Advanced')}</select></label>
               <label class="field"><span>Slug</span><input name="slug" value="${p.slug ?? ''}" maxlength="80" placeholder="auto" /><small class="muted">/song/<b id="slug-preview">${p.slug ?? ''}</b></small><em class="field-error" data-for="slug"></em></label>
@@ -111,6 +117,9 @@ function editorForm(p: Partial<Post>, cats: Category[]) {
               <label class="check span-2"><input type="checkbox" name="featured" ${p.featured ? 'checked' : ''} /> Feature on the home page</label>
             </div>
           </details>
+          ${p.id ? html`<details class="meta-box"><summary>Revision history (${revisions.length})</summary>
+            ${revisions.length ? html`<ul class="revision-list">${revisions.map((revision) => html`<li><span>${revision.created_at}</span><button type="button" class="btn btn-ghost" data-act="restore" data-revision="${revision.id}">Restore</button></li>`)}</ul>` : html`<p class="muted">No previous versions yet. A snapshot is created each time you save changes.</p>`}
+          </details>` : ''}
         </section>
 
         <section class="editor-pane pane-preview" aria-label="Preview">
@@ -145,14 +154,14 @@ export function editorView(): View {
       if (!(await requireAuth())) return;
       const id = ctx.params.id && ctx.params.id !== 'new' ? Number(ctx.params.id) : null;
       const main = adminLayout(outlet, '/admin/posts', html`<div class="admin-loading">Loading…</div>`);
-      const [cats, post, artists] = await Promise.all([
-        api.admin.categories(),
+      const [post, artists, revisions] = await Promise.all([
         id ? api.admin.post(id) : Promise.resolve<Partial<Post>>({ status: 'draft', content_format: 'chordpro', capo: 0 }),
         api.artists().catch(() => []),
+        id ? api.admin.revisions(id) : Promise.resolve([] as PostRevision[]),
       ]).catch(handleAdminError);
       setTitle(id ? `Edit: ${post.title}` : 'New song', site.name);
       main.classList.add('admin-main--editor');
-      setHTML(main, editorForm(post, cats));
+      setHTML(main, editorForm(post, revisions));
 
       const form = $('#editor', main) as HTMLFormElement;
       const f = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
@@ -167,6 +176,7 @@ export function editorView(): View {
           artist: s('artist'),
           slug: s('slug'),
           category_id: s('category_id') ? Number(s('category_id')) : null,
+          album_art_key: s('album_art_key'),
           content: s('content'),
           content_format: s('content_format') as ContentFormat,
           song_key: s('song_key'),
@@ -242,6 +252,15 @@ export function editorView(): View {
           toast('Converted to ChordPro', 'ok');
           return;
         }
+        const restoreButton = t.closest<HTMLElement>('[data-act="restore"]');
+        if (restoreButton && id) {
+          if (!window.confirm('Restore this earlier version? The current song will be added to revision history.')) return;
+          await api.admin.restoreRevision(id, Number(restoreButton.dataset.revision));
+          saving = true;
+          toast('Revision restored', 'ok');
+          navigate(`/admin/posts/${id}`, true);
+          return;
+        }
         if (t.closest('[data-act="delete"]') && id) {
           const ok = await confirmDialog({ title: 'Delete song?', message: `“${post.title}” will be permanently deleted.`, confirm: 'Delete', danger: true });
           if (!ok) return;
@@ -249,6 +268,37 @@ export function editorView(): View {
           saving = true;
           toast('Song deleted', 'ok');
           navigate('/admin/posts', true);
+        }
+      });
+
+      main.addEventListener('change', async (event) => {
+        const input = (event.target as HTMLElement).closest<HTMLInputElement>('[data-act="album-art"], [data-act="import"]');
+        const file = input?.files?.[0];
+        if (!input || !file) return;
+        input.value = '';
+        try {
+          if (input.dataset.act === 'album-art') {
+            const uploaded = await api.admin.uploadAlbumArt(file);
+            f('album_art_key').value = uploaded.key;
+            setHTML($('#album-art-preview', main)!, html`<img class="album-art-preview" src="${uploaded.url}" alt="Album art preview" />`);
+            initial = current();
+            toast('Album art uploaded', 'ok');
+          } else if (/\.(?:cho|pro|txt)$/i.test(file.name)) {
+            if (file.size > 200_000) throw new Error('Text import must be 200 KB or smaller');
+            content.value = await file.text();
+            f('content_format').value = 'chordpro';
+            paint();
+            toast('Song text imported', 'ok');
+          } else {
+            if (file.size > 5 * 1024 * 1024) throw new Error('Guitar Pro files must be 5 MB or smaller');
+            const alphaTex = await importGuitarPro(file);
+            content.value = `{start_of_alphatex: ${file.name.replace(/[{}]/g, '').replace(/\.[^.]+$/, '')}}\n${alphaTex}\n{end_of_alphatex}\n`;
+            f('content_format').value = 'chordpro';
+            paint();
+            toast('Guitar Pro file imported', 'ok');
+          }
+        } catch (err) {
+          toast(err instanceof Error ? err.message : 'Import failed', 'error');
         }
       });
 

@@ -20,3 +20,7 @@ database_name = "chords-db"
 database_id = "0642b3a5-7246-431a-ba95-936609718610"
 migrations_dir = "migrations"
 
+[[r2_buckets]]
+binding = "ALBUM_ART"
+bucket_name = "chords-album-art"
+

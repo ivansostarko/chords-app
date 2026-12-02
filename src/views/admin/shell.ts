@@ -41,7 +41,8 @@ export function handleAdminError(err: unknown): never {
 const NAV = [
   { href: '/admin', label: 'Dashboard', icon: 'home', exact: true },
   { href: '/admin/posts', label: 'Songs', icon: 'music' },
-  { href: '/admin/categories', label: 'Categories', icon: 'folder' },
+  { href: '/admin/artists', label: 'Artists', icon: 'music' },
+  { href: '/admin/setlists', label: 'Setlists', icon: 'list' },
 ];
 
 export function adminLayout(outlet: HTMLElement, active: string, content: Raw): HTMLElement {

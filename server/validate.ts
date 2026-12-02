@@ -7,6 +7,7 @@ import {
   type Difficulty,
   type PostInput,
   type PostStatus,
+  type SetlistInput,
 } from '../shared/types';
 import { normalizeTags, slugify } from '../shared/slug';
 import { HttpError } from './http';
@@ -59,6 +60,7 @@ export interface CleanPost {
   slug: string;
   artist: string;
   category_id: number | null;
+  album_art_key: string;
   content: string;
   content_format: ContentFormat;
   song_key: string;
@@ -73,12 +75,46 @@ export interface CleanPost {
   featured: number;
 }
 
+export interface CleanSetlist {
+  name: string;
+  slug: string;
+  description: string;
+  is_public: number;
+  post_ids: number[];
+}
+
+export function validateSetlist(input: SetlistInput): CleanSetlist {
+  const e: Errors = {};
+  const name = str(input?.name, 100, 'name', e, true);
+  const slug = slugify(str(input?.slug, 100, 'slug', e) || name);
+  if (!slug && !e.name) e.slug = 'Could not create a slug — use latin letters or digits';
+  const description = str(input?.description, 1000, 'description', e);
+  const isPublic = input?.is_public ?? true;
+  if (typeof isPublic !== 'boolean') e.is_public = 'Must be a boolean';
+  const postIds = input?.post_ids;
+  if (!Array.isArray(postIds) || postIds.length > 100) e.post_ids = 'Provide up to 100 song IDs';
+  const ids = Array.isArray(postIds) ? postIds.map(Number) : [];
+  if (ids.some((id) => !Number.isInteger(id) || id <= 0)) e.post_ids = 'Song IDs must be positive integers';
+  if (new Set(ids).size !== ids.length) e.post_ids = 'A song may only appear once';
+  fail(e);
+  return { name, slug, description, is_public: isPublic ? 1 : 0, post_ids: ids };
+}
+
 export function validatePost(input: PostInput): CleanPost {
   const e: Errors = {};
   const title = str(input?.title, 160, 'title', e, true);
   const slug = slugify(str(input?.slug, 80, 'slug', e) || `${title}${input?.artist ? ` ${input.artist}` : ''}`);
   if (!slug && !e.title) e.slug = 'Could not create a slug — use latin letters or digits';
   const artist = str(input?.artist, 120, 'artist', e);
+  const album_art_key = str(input?.album_art_key, 41, 'album_art_key', e);
+  if (
+    album_art_key &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:jpg|png|webp|avif)$/.test(
+      album_art_key,
+    )
+  ) {
+    e.album_art_key = 'Invalid album art key';
+  }
   const content = typeof input?.content === 'string' ? input.content.replace(/\r\n/g, '\n') : '';
   if (content.length > 200_000) e.content = 'Max 200 000 characters';
 
@@ -127,6 +163,7 @@ export function validatePost(input: PostInput): CleanPost {
     slug,
     artist,
     category_id,
+    album_art_key,
     content,
     content_format,
     song_key,

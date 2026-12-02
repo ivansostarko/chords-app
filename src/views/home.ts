@@ -1,6 +1,6 @@
 import { api } from '../api';
 import { site } from '../state';
-import { categoryCard, setTitle, skeletonList, songList } from '../ui/components';
+import { setTitle, skeletonList, songList } from '../ui/components';
 import { $, html, setHTML } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { navigate, type View } from '../router';
@@ -32,8 +32,8 @@ export function homeView(): View {
               <div id="recent">${skeletonList(6)}</div>
             </section>
             <aside class="home-side">
-              <div class="section-head"><h2>Categories</h2></div>
-              <div id="cats" class="cat-grid cat-grid--stack"></div>
+              <div class="section-head"><h2>Artists</h2><a href="/artists" class="link-more">All →</a></div>
+              <div id="artists" class="tag-cloud"></div>
               <div class="section-head"><h2>Tags</h2></div>
               <div id="tags" class="tag-cloud"></div>
             </aside>
@@ -46,10 +46,10 @@ export function homeView(): View {
         navigate(`/songs${q ? `?q=${encodeURIComponent(q)}` : ''}`);
       });
 
-      const [featured, recent, cats, tags] = await Promise.all([
+      const [featured, recent, artists, tags] = await Promise.all([
         api.posts({ featured: true, pageSize: 4 }),
         api.posts({ pageSize: 12 }),
-        api.categories(),
+        api.artists(),
         api.tags(),
       ]);
       if (featured.items.length) {
@@ -63,7 +63,12 @@ export function homeView(): View {
         )}</div>`);
       }
       setHTML($('#recent', outlet)!, songList(recent.items, 'No songs yet — add the first one from the admin panel.'));
-      setHTML($('#cats', outlet)!, cats.length ? html`${cats.map(categoryCard)}` : html`<p class="muted">No categories yet.</p>`);
+      setHTML(
+        $('#artists', outlet)!,
+        artists.length
+          ? html`${artists.slice(0, 24).map((a) => html`<a class="tag" href="/songs?artist=${encodeURIComponent(a.artist)}">${a.artist} <span>${a.count}</span></a>`)}`
+          : html`<p class="muted">No artists yet.</p>`,
+      );
       setHTML(
         $('#tags', outlet)!,
         tags.length

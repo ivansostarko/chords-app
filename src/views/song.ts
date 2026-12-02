@@ -109,10 +109,11 @@ export function songView(): View {
             <header class="container song-head">
               <nav class="crumbs" aria-label="Breadcrumb">
                 <a href="/songs">Songs</a>
-                ${p.category_slug ? html`<span>/</span><a href="/category/${p.category_slug}">${p.category_name}</a>` : ''}
+                ${p.artist ? html`<span>/</span><a href="/songs?artist=${encodeURIComponent(p.artist)}">${p.artist}</a>` : ''}
               </nav>
               <h1 class="song-h1">${p.title}</h1>
               ${p.artist ? html`<a class="song-by" href="/songs?artist=${encodeURIComponent(p.artist)}">${p.artist}</a>` : ''}
+              ${p.album_art_key ? html`<img class="song-album-art" src="/media/${p.album_art_key}" alt="Album art for ${p.title}" />` : ''}
               <dl class="facts">
                 <div><dt>Key</dt><dd id="key-fact">${p.song_key || '—'}</dd></div>
                 <div><dt>Capo</dt><dd>${p.capo ? `${p.capo}${['st', 'nd', 'rd'][p.capo - 1] ?? 'th'} fret` : 'None'}</dd></div>
@@ -187,7 +188,7 @@ export function songView(): View {
           muted: cs.getPropertyValue('--muted').trim(),
           accent: cs.getPropertyValue('--chord').trim(),
           accentInk: cs.getPropertyValue('--bg').trim(),
-        });
+        }, p.tuning);
         diagramsEl.hidden = !prefs.diagrams || !sheet.chords.length;
       };
       const savePrefs = () => store.set('songPrefs', prefs);

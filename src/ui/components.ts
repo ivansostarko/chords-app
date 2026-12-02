@@ -18,7 +18,6 @@ export function songItem(p: PostSummary): Raw {
           <span class="song-artist">${p.artist || 'Unknown artist'}</span>
         </span>
         <span class="song-meta">
-          ${p.category_name ? html`<span class="chip" style="--c:${p.category_color}">${p.category_name}</span>` : ''}
           ${p.capo ? html`<span class="chip chip--plain">Capo ${p.capo}</span>` : ''}
           <span class="chip chip--plain diff diff--${p.difficulty}">${DIFFICULTY_LABEL[p.difficulty]}</span>
         </span>

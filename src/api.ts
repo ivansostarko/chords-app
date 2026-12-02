@@ -5,6 +5,10 @@ import type {
   Post,
   PostInput,
   PostSummary,
+  PostRevision,
+  Setlist,
+  SetlistInput,
+  SetlistSummary,
   SiteInfo,
 } from '../shared/types';
 
@@ -52,13 +56,14 @@ export interface PostListParams {
 export interface AdminPostListParams {
   q?: string;
   status?: 'all' | 'draft' | 'published';
-  category?: string;
+  artist?: string;
   sort?: 'updated' | 'recent' | 'title' | 'popular';
+  pageSize?: number;
   page?: number;
 }
 
 export interface AdminStats {
-  totals: { posts: number; published: number; drafts: number; categories: number; views: number };
+  totals: { posts: number; published: number; drafts: number; artists: number; views: number };
   recent: PostSummary[];
   popular: PostSummary[];
 }
@@ -72,6 +77,8 @@ export const api = {
   view: (slug: string) => request<{ ok: boolean }>('POST', `/api/views/${encodeURIComponent(slug)}`),
   tags: () => request<{ tag: string; count: number }[]>('GET', '/api/tags'),
   artists: () => request<{ artist: string; count: number }[]>('GET', '/api/artists'),
+  setlists: () => request<SetlistSummary[]>('GET', '/api/setlists'),
+  setlist: (slug: string) => request<Setlist>('GET', `/api/setlists/${encodeURIComponent(slug)}`),
 
   auth: {
     me: () => request<{ username: string }>('GET', '/api/auth/me'),
@@ -82,6 +89,23 @@ export const api = {
   admin: {
     stats: () => request<AdminStats>('GET', '/api/admin/stats'),
     categories: () => request<Category[]>('GET', '/api/admin/categories'),
+    artists: () => request<{ artist: string; count: number }[]>('GET', '/api/admin/artists'),
+    setlists: () => request<SetlistSummary[]>('GET', '/api/admin/setlists'),
+    setlist: (id: number) => request<Setlist>('GET', `/api/admin/setlists/${id}`),
+    createSetlist: (s: SetlistInput) => request<SetlistSummary>('POST', '/api/admin/setlists', s),
+    updateSetlist: (id: number, s: SetlistInput) => request<SetlistSummary>('PUT', `/api/admin/setlists/${id}`, s),
+    deleteSetlist: (id: number) => request<void>('DELETE', `/api/admin/setlists/${id}`),
+    revisions: (id: number) => request<PostRevision[]>('GET', `/api/admin/posts/${id}/revisions`),
+    restoreRevision: (id: number, revisionId: number) =>
+      request<Post>('POST', `/api/admin/posts/${id}/revisions/${revisionId}`),
+    uploadAlbumArt: async (file: File): Promise<{ key: string; url: string }> => {
+      const body = new FormData();
+      body.append('file', file);
+      const res = await fetch('/api/admin/album-art', { method: 'POST', credentials: 'same-origin', body });
+      const data = (await res.json().catch(() => ({}))) as { key?: string; url?: string; error?: string };
+      if (!res.ok || !data.key || !data.url) throw new ApiError(res.status, data.error || res.statusText);
+      return { key: data.key, url: data.url };
+    },
     createCategory: (c: CategoryInput) => request<Category>('POST', '/api/admin/categories', c),
     updateCategory: (id: number, c: CategoryInput) => request<Category>('PUT', `/api/admin/categories/${id}`, c),
     deleteCategory: (id: number) => request<void>('DELETE', `/api/admin/categories/${id}`),
