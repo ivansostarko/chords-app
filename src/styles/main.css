@@ -812,6 +812,10 @@ body.is-admin .site-footer {
 .section-head:first-child {
   margin-top: 0;
 }
+#featured-head,
+.home-side > .section-head:first-child {
+  padding-top: 24px;
+}
 .section-head h2 {
   margin: 0;
 }
