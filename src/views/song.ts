@@ -59,6 +59,7 @@ export function songView(): View {
   let closeChordTooltip = () => {};
   let feedbackActive = true;
   let commentTurnstileWidgetId = '';
+  let commentSubmitPending = false;
   let metronome: Metronome | null = null;
   let wakeLock: WakeLockSentinel | null = null;
   let finishPractice: (() => void) | null = null;
@@ -257,7 +258,7 @@ export function songView(): View {
                     <button class="btn btn-primary" type="submit">Post comment</button>
                   </div>
                 </form>
-                ${site.turnstile_site_key ? html`<div class="turnstile-widget comment-turnstile" data-comment-turnstile></div>` : ''}
+                ${site.turnstile_site_key ? html`<div class="turnstile-widget turnstile-widget--invisible comment-turnstile" data-comment-turnstile></div>` : ''}
                 <p class="feedback-status" data-comment-status role="status" aria-live="polite"></p>
                 <ol class="song-comments" data-comments aria-label="Song comments"></ol>
               </section>
@@ -338,44 +339,23 @@ export function songView(): View {
       };
       const commentForm = $('[data-comment-form]', feedbackSection) as HTMLFormElement;
       let commentTurnstileToken = '';
-      if (site.turnstile_site_key) {
-        const container = $('[data-comment-turnstile]', feedbackSection)!;
-        void loadTurnstile()
-          .then((turnstile) => {
-            if (!feedbackActive || !container.isConnected) return;
-            commentTurnstileWidgetId = turnstile.render(container, {
-              sitekey: site.turnstile_site_key,
-              action: 'song_comment',
-              theme: 'auto',
-              callback: (token) => {
-                commentTurnstileToken = token;
-                if (commentStatus.textContent === 'Complete the security check before posting.') {
-                  commentStatus.textContent = '';
-                }
-              },
-              'error-callback': () => {
-                commentTurnstileToken = '';
-                commentStatus.textContent = 'Security verification could not complete. Please try again.';
-              },
-              'expired-callback': () => {
-                commentTurnstileToken = '';
-                commentStatus.textContent = 'Security verification expired. Please complete it again.';
-              },
-            });
-          })
-          .catch(() => {
-            if (feedbackActive) commentStatus.textContent = 'Unable to load the security check. Refresh and try again.';
-          });
-      }
-      const onCommentSubmit = async (event: SubmitEvent) => {
-        event.preventDefault();
+      async function submitComment(): Promise<void> {
         const submit = $('button[type="submit"]', commentForm) as HTMLButtonElement;
-        if (site.turnstile_site_key && !commentTurnstileWidgetId) {
+        if (site.turnstile_site_key && (!commentTurnstileWidgetId || !window.turnstile)) {
           commentStatus.textContent = 'Unable to load the security check. Refresh and try again.';
           return;
         }
         if (site.turnstile_site_key && !commentTurnstileToken) {
-          commentStatus.textContent = 'Complete the security check before posting.';
+          commentSubmitPending = true;
+          submit.disabled = true;
+          commentStatus.textContent = 'Verifying your submission…';
+          try {
+            window.turnstile!.execute(commentTurnstileWidgetId);
+          } catch {
+            commentSubmitPending = false;
+            submit.disabled = false;
+            commentStatus.textContent = 'Security verification could not start. Please try again.';
+          }
           return;
         }
         const values = new FormData(commentForm);
@@ -398,12 +378,53 @@ export function songView(): View {
         } catch (error) {
           if (feedbackActive) commentStatus.textContent = error instanceof Error ? error.message : 'Could not post comment.';
         } finally {
+          commentSubmitPending = false;
           if (site.turnstile_site_key) {
             commentTurnstileToken = '';
             if (commentTurnstileWidgetId) window.turnstile?.reset(commentTurnstileWidgetId);
           }
           submit.disabled = false;
         }
+      }
+      if (site.turnstile_site_key) {
+        const container = $('[data-comment-turnstile]', feedbackSection)!;
+        void loadTurnstile()
+          .then((turnstile) => {
+            if (!feedbackActive || !container.isConnected) return;
+            commentTurnstileWidgetId = turnstile.render(container, {
+              sitekey: site.turnstile_site_key,
+              action: 'song_comment',
+              theme: 'auto',
+              size: 'invisible',
+              callback: (token) => {
+                commentTurnstileToken = token;
+                if (commentSubmitPending) commentStatus.textContent = '';
+                if (commentSubmitPending && feedbackActive) {
+                  commentSubmitPending = false;
+                  void submitComment();
+                }
+              },
+              'error-callback': () => {
+                commentTurnstileToken = '';
+                commentSubmitPending = false;
+                ($('button[type="submit"]', commentForm) as HTMLButtonElement).disabled = false;
+                commentStatus.textContent = 'Security verification could not complete. Please try again.';
+              },
+              'expired-callback': () => {
+                commentTurnstileToken = '';
+                commentSubmitPending = false;
+                ($('button[type="submit"]', commentForm) as HTMLButtonElement).disabled = false;
+                commentStatus.textContent = 'Security verification expired. Please complete it again.';
+              },
+            });
+          })
+          .catch(() => {
+            if (feedbackActive) commentStatus.textContent = 'Unable to load the security check. Refresh and try again.';
+          });
+      }
+      const onCommentSubmit = (event: SubmitEvent) => {
+        event.preventDefault();
+        void submitComment();
       };
       feedbackSection.addEventListener('click', onRatingClick);
       commentForm.addEventListener('submit', onCommentSubmit);
@@ -533,6 +554,33 @@ export function songView(): View {
         $$('.chord', sheetEl).forEach((c) => c.setAttribute('translate', 'no'));
         if (prefs.diagrams) void paintDiagrams();
       };
+      const printSong = async () => {
+        const button = $('[data-act="print"]', outlet) as HTMLButtonElement;
+        button.disabled = true;
+        try {
+          await sheet?.prepareForPrint();
+          window.print();
+        } catch (error) {
+          toast(error instanceof Error ? error.message : 'Could not prepare the song for printing.', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      };
+      const onBeforePrint = () => {
+        void sheet?.prepareForPrint();
+      };
+      const onPrintShortcut = (event: KeyboardEvent) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
+          event.preventDefault();
+          void printSong();
+        }
+      };
+      window.addEventListener('beforeprint', onBeforePrint);
+      document.addEventListener('keydown', onPrintShortcut);
+      cleanups.push(
+        () => window.removeEventListener('beforeprint', onBeforePrint),
+        () => document.removeEventListener('keydown', onPrintShortcut),
+      );
       const paintDiagrams = async () => {
         if (!sheet) return;
         await renderDiagrams(diagramsEl, sheet.chords, diagramColors(), p.tuning, p.instrument);
@@ -815,8 +863,9 @@ export function songView(): View {
           void startPractice();
         } else if (act === 'metronome-stop') {
           finishPractice?.();
+        } else if (act === 'print') {
+          void printSong();
         }
-        else if (act === 'print') window.print();
         else if (act === 'share') void share();
       };
       outlet.addEventListener('click', onSongAction);

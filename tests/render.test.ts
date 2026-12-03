@@ -16,6 +16,13 @@ describe('renderSheet', () => {
     expect(r.html).toContain('class="ascii-tab"');
     expect(r.html).toContain('data-alphatex-index="0"');
   });
+  it('renders intro blocks in the selected song format', () => {
+    const r = renderSheet('{start_of_intro: Opening}\n[G]First phrase\n{end_of_intro}\n[C]Verse', 'chordpro', 0, '');
+    expect(r.html).toContain('<section class="song-intro"><h2>Opening</h2>');
+    expect(r.html).toContain('class="chord">G</div>');
+    expect(r.html).toContain('class="chord">C</div>');
+    expect(r.chords).toEqual(['G', 'C']);
+  });
   it('supports chords-over-words input', () => {
     const r = renderSheet('G       C\nHello world', 'chords_over_words', 0, '');
     expect(r.chords).toEqual(['G', 'C']);

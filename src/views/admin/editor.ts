@@ -65,6 +65,7 @@ function tabGridMarkup(beats: TabBeat[], instrument: SongInstrument) {
 }
 
 const SNIPPETS: Record<string, { label: string; text: string; cursor?: number }> = {
+  intro: { label: 'Intro', text: '{start_of_intro}\n\n{end_of_intro}\n', cursor: 17 },
   verse: { label: 'Verse', text: '{start_of_verse: Verse 1}\n\n{end_of_verse}\n', cursor: 26 },
   chorus: { label: 'Chorus', text: '{start_of_chorus}\n\n{end_of_chorus}\n', cursor: 18 },
   bridge: { label: 'Bridge', text: '{start_of_bridge: Bridge}\n\n{end_of_bridge}\n', cursor: 26 },
@@ -86,6 +87,7 @@ const HELP = html`
     <div class="help-body">
       <p><b>ChordPro</b> — chords in brackets before the syllable: <code>[G]Hello [D/F#]world</code></p>
       <p>Sections: <code>{start_of_verse: Verse 1}</code> … <code>{end_of_verse}</code>, also <code>chorus</code>, <code>bridge</code>. Comment: <code>{comment: Repeat x2}</code></p>
+      <p><b>Intro</b> — wrap the opening with <code>{start_of_intro}</code> … <code>{end_of_intro}</code> (or <code>{soi}</code> … <code>{eoi}</code>). Intro text uses the selected song format.</p>
       <p><b>Chords over words</b> — paste lines of chords above lyrics; switch format and use <i>Convert → ChordPro</i>.</p>
       <p><b>ASCII tab</b> — <code>{start_of_tab: Label}</code> … <code>{end_of_tab}</code> (rendered monospace, not transposed).</p>
       <p><b>Notation / tab</b> — <code>{start_of_alphatex: Label}</code> … <code>{end_of_alphatex}</code> with <a href="https://alphatab.net/docs/alphatex/introduction" target="_blank" rel="noopener">alphaTex</a>. Notes are <code>fret.string</code>, <code>:8</code> sets duration, <code>(0.3 2.2)</code> is a chord, <code>r</code> a rest, <code>|</code> a bar line.</p>
@@ -110,7 +112,7 @@ function editorForm(
         <a href="/admin/posts" class="icon-btn" aria-label="Back to songs">←</a>
         <div class="grow editor-title">
           <strong>${p.id ? 'Edit song' : 'New song'}</strong>
-          <span class="status status--${p.status ?? 'draft'}" id="status-pill">${p.status ?? 'draft'}</span>
+          <span class="status status--${p.status ?? 'draft'}" id="status-pill">${p.status === 'published' ? 'Active' : 'Draft'}</span>
           <span class="dirty muted small" id="dirty" hidden>● unsaved</span>
         </div>
         <div class="seg-toggle show-sm" role="tablist">
@@ -119,8 +121,8 @@ function editorForm(
         </div>
         ${p.id ? html`<button type="button" class="icon-btn danger hide-sm" data-act="delete" title="Delete" aria-label="Delete">${icon('trash', 16)}</button>` : ''}
         ${p.id && p.status === 'published' ? html`<a class="btn btn-ghost hide-sm" href="/song/${p.slug}" target="_blank" rel="noopener">${icon('external', 15)} View</a>` : ''}
-        <button type="submit" class="btn" data-status="draft">${icon('save', 15)} <span class="hide-sm">Save </span>draft</button>
-        <button type="submit" class="btn btn-primary" data-status="published">${p.status === 'published' ? 'Update' : 'Publish'}</button>
+        <button type="submit" class="btn" data-status="draft">${icon('save', 15)} <span class="hide-sm">Save as </span>draft</button>
+        <button type="submit" class="btn btn-primary" data-status="published">${p.status === 'published' ? 'Update active' : 'Set active'}</button>
       </div>
 
       <div class="editor-grid" data-pane-active="edit">
@@ -190,6 +192,7 @@ function editorForm(
               <label class="field span-2"><span>Tags <small class="muted">comma separated</small></span><input name="tags" value="${(p.tags ?? []).join(', ')}" placeholder="rock, acoustic, 90s" /></label>
               <label class="field span-2"><span>Video URL <small class="muted">YouTube or Vimeo</small></span><input name="video_url" type="url" value="${p.video_url ?? ''}" placeholder="https://www.youtube.com/watch?v=…" /><em class="field-error" data-for="video_url"></em></label>
               <label class="field span-2"><span>Notes <small class="muted">strumming pattern, tips…</small></span><textarea name="notes" rows="3" maxlength="5000">${p.notes ?? ''}</textarea></label>
+              <label class="field span-2"><span>Internal notes <small class="muted">private · visible only to admins</small></span><textarea name="internal_notes" rows="3" maxlength="5000">${p.internal_notes ?? ''}</textarea></label>
               <label class="check span-2"><input type="checkbox" name="featured" ${p.featured ? 'checked' : ''} /> Feature on the home page</label>
             </div>
           </details>
@@ -289,6 +292,7 @@ export function editorView(): View {
           difficulty: s('difficulty') as PostInput['difficulty'],
           video_url: s('video_url'),
           notes: s('notes'),
+          internal_notes: s('internal_notes'),
           tags: s('tags'),
           featured: fd.get('featured') === 'on',
           status: (status ?? post.status ?? 'draft') as PostInput['status'],
@@ -628,7 +632,7 @@ export function editorView(): View {
           saving = true;
           const saved = id ? await api.admin.updatePost(id, data) : await api.admin.createPost(data);
           initial = current();
-          toast(status === 'published' ? 'Published' : 'Draft saved', 'ok');
+          toast(status === 'published' ? 'Song set active' : 'Draft saved', 'ok');
           if (thenView && saved.status === 'published') navigate(`/song/${saved.slug}`);
           else navigate(`/admin/posts/${saved.id}`, true);
         } catch (err) {

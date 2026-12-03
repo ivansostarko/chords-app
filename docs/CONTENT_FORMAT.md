@@ -1,6 +1,20 @@
 # Writing songs — content format
 
-Each song has metadata fields (title, artist, instrument, key, capo, tuning, tempo, difficulty, tags, notes, video) edited in the admin form, and a **body** that holds lyrics, chords and tabs. The body supports three input formats (choose in the editor) plus two kinds of tab blocks that work in any format.
+Each song has metadata fields (title, artist, instrument, key, capo, tuning, tempo, difficulty, tags, notes, video) edited in the admin form, and a **body** that holds lyrics, chords and tabs. The body supports three input formats (choose in the editor), optional intro markers, and two kinds of tab blocks that work in any format.
+
+## Intro block
+
+Mark an opening section in any song format with `{start_of_intro}` and `{end_of_intro}`. The editor also accepts `{soi}` and `{eoi}` as short aliases. Add an optional label after a colon, and enter the section using the selected song format:
+
+```text
+{start_of_intro: Fingerpicked}
+[G]A short [D]opening
+{end_of_intro}
+
+[G]The song begins here
+```
+
+The intro is rendered before the rest of the song with a subtle visual treatment. It remains part of the song body and is included in print/PDF exports.
 
 ## 1. ChordPro (recommended)
 
@@ -143,10 +157,11 @@ In the admin song editor, expand **Visual alphaTex tablature editor** to enter f
 | Instrument | Choose Guitar or Ukulele. Standard chord diagrams use the matching instrument database. |
 | Tuning | Free text; presets are filtered by instrument. Standard guitar and ukulele voicings use chords-db. Other recognized six-string tunings generate chord shapes from the tuning notes. Existing songs whose tuning mentions Ukulele retain the ukulele instrument when migrated. |
 | Tags | Comma separated; normalised to lowercase slugs (`Folk Rock` → `folk-rock`). |
-| Notes | Plain text — strumming patterns, tips. Line breaks are preserved. Saved account rhythm patterns use `D` (down), `U` (up), `x` (muted), and `-` (rest). |
+| Notes | Public plain text displayed on the song page — strumming patterns, tips. Line breaks are preserved. Saved account rhythm patterns use `D` (down), `U` (up), `x` (muted), and `-` (rest). |
+| Internal notes | Private admin-only notes; never included in public song responses. |
 | Video | YouTube or Vimeo URL, embedded privacy-friendly (`youtube-nocookie.com`, Vimeo `dnt=1`). |
 | Featured | Shows the song on the home page. |
-| Status | Drafts are only visible in the admin. |
+| Status | Active songs are public; drafts are only visible in the admin. |
 
 ## Site settings and SEO
 

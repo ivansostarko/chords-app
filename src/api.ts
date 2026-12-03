@@ -65,7 +65,18 @@ export interface AdminPostListParams {
   q?: string;
   status?: 'all' | 'draft' | 'published';
   artist?: string;
-  sort?: 'updated' | 'recent' | 'title' | 'popular';
+  sort?:
+    | 'updated'
+    | 'updated_asc'
+    | 'recent'
+    | 'title'
+    | 'title_desc'
+    | 'artist'
+    | 'artist_desc'
+    | 'status'
+    | 'status_desc'
+    | 'popular'
+    | 'popular_asc';
   pageSize?: number;
   page?: number;
 }

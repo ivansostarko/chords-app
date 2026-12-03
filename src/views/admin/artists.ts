@@ -16,6 +16,21 @@ export function adminArtistsView(): View {
       let artists = await api.admin.artists().catch(handleAdminError);
       let editing: ArtistSummary | null = null;
       let imageKey = '';
+      let artistSearch = '';
+      const filterArtists = () => {
+        const rows = [...main.querySelectorAll<HTMLElement>('[data-artist-row]')];
+        const needle = artistSearch.trim().toLocaleLowerCase();
+        let visible = 0;
+        rows.forEach((row) => {
+          const matches = !needle || row.dataset.artist?.toLocaleLowerCase().includes(needle) === true;
+          row.hidden = !matches;
+          if (matches) visible++;
+        });
+        const count = $('[data-artist-count]', main);
+        if (count) count.textContent = `${visible} of ${artists.length} artists`;
+        const empty = $('[data-artist-empty]', main);
+        if (empty) empty.hidden = visible > 0;
+      };
       const draw = () => {
         imageKey = editing?.image_key ?? '';
         setHTML(
@@ -50,7 +65,11 @@ export function adminArtistsView(): View {
               <p class="field-error" id="artist-error" role="alert"></p>
             </section>
             ${artists.length
-              ? html`<ul class="cat-admin-list artist-admin-list">${artists.map((artist) => html`<li class="cat-admin artist-admin-row">
+              ? html`<section class="artist-list-tools" aria-label="Search artists">
+                  <label class="field"><span>Search artists</span><input type="search" data-artist-search value="${artistSearch}" placeholder="Type an artist name…" /></label>
+                  <span class="muted small" data-artist-count aria-live="polite"></span>
+                </section>
+                <ul class="cat-admin-list artist-admin-list">${artists.map((artist) => html`<li class="cat-admin artist-admin-row" data-artist-row data-artist="${artist.artist}">
                   <div class="artist-admin-avatar">
                     ${artist.image_key ? html`<img src="/media/${artist.image_key}" alt="" loading="lazy" />` : html`<span aria-hidden="true">♪</span>`}
                   </div>
@@ -62,11 +81,20 @@ export function adminArtistsView(): View {
                     <button type="button" class="btn btn-ghost" data-edit="${artist.id}">Edit</button>
                     <button type="button" class="btn btn-ghost danger" data-delete="${artist.id}">Delete</button>
                   </div>
-                </li>`)}</ul>`
+                </li>`)}</ul><p class="muted small artist-search-empty" data-artist-empty role="status" hidden>No artists match that search.</p>`
               : html`<div class="empty-state small"><p>No artists yet. Add one above.</p></div>`}`,
         );
+        if (artists.length) {
+          filterArtists();
+        }
       };
       draw();
+      main.addEventListener('input', (event) => {
+        if ((event.target as HTMLElement).matches('[data-artist-search]')) {
+          artistSearch = (event.target as HTMLInputElement).value;
+          filterArtists();
+        }
+      });
 
       main.addEventListener('click', async (event) => {
         const target = (event.target as Element).closest<HTMLElement>('[data-act], [data-edit], [data-delete]');

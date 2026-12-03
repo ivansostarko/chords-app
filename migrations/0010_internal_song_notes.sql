@@ -1,0 +1,1 @@
+ALTER TABLE posts ADD COLUMN internal_notes TEXT NOT NULL DEFAULT '';

@@ -18,6 +18,13 @@ describe('splitSegments', () => {
     expect(segs).toEqual([{ type: 'alphatex', label: 'Riff', source: '\\title "x"\n.\n:4 0.6 |' }]);
   });
 
+  it('extracts labeled and shorthand intro blocks', () => {
+    expect(splitSegments('{start_of_intro: Opening}\n[G]First phrase\n{end_of_intro}\n{soi}\n[C]Second phrase\n{eoi}')).toEqual([
+      { type: 'intro', label: 'Opening', source: '[G]First phrase' },
+      { type: 'intro', label: '', source: '[C]Second phrase' },
+    ]);
+  });
+
   it('is forgiving about unterminated blocks and CRLF', () => {
     const segs = splitSegments('{start_of_tab}\r\ne|--|\r\n');
     expect(segs).toEqual([{ type: 'tab', label: '', source: 'e|--|' }]);

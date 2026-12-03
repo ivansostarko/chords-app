@@ -89,7 +89,7 @@ export async function renderAlphaTex(figure: HTMLElement, source: string, opts: 
   const ink = cssVar('--ink') || '#222';
   const muted = cssVar('--muted') || '#888';
   const api = new at.AlphaTabApi(target, {
-    core: { fontDirectory: `${BASE}font/`, engine: 'svg' },
+    core: { fontDirectory: `${BASE}font/`, engine: 'svg', enableLazyLoading: false },
     display: {
       scale: window.innerWidth < 640 ? 0.8 : 1,
       layoutMode: at.LayoutMode.Page,
@@ -124,8 +124,18 @@ export async function renderAlphaTex(figure: HTMLElement, source: string, opts: 
     },
   } as unknown as AlphaTabNs.Settings);
 
+  let rejectRender: (error: Error) => void = () => {};
+  const rendered = new Promise<void>((resolve, reject) => {
+    rejectRender = reject;
+    api.renderFinished.on(() => resolve());
+  });
   api.error.on((e: Error) => {
-    target.innerHTML = `<div class="parse-error"><strong>alphaTex error:</strong> ${String(e.message || e).replace(/</g, '&lt;')}</div>`;
+    const message = e.message || String(e);
+    const error = document.createElement('div');
+    error.className = 'parse-error';
+    error.textContent = `alphaTex error: ${message}`;
+    target.replaceChildren(error);
+    rejectRender(new Error(message));
   });
 
   if (opts.player) {
@@ -168,6 +178,12 @@ export async function renderAlphaTex(figure: HTMLElement, source: string, opts: 
     stop.addEventListener('click', () => api.stop());
   }
 
-  api.tex(source);
-  return { destroy: () => api.destroy() };
+  try {
+    api.tex(source);
+    await rendered;
+    return { destroy: () => api.destroy() };
+  } catch (error) {
+    api.destroy();
+    throw error;
+  }
 }

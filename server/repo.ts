@@ -27,6 +27,7 @@ const SUMMARY_COLUMNS = `
 
 const FULL_COLUMNS = `${SUMMARY_COLUMNS},
   p.content, p.content_format, p.tuning, p.tempo, p.video_url, p.notes, p.created_at`;
+const ADMIN_FULL_COLUMNS = `${FULL_COLUMNS}, p.internal_notes`;
 const POSTS_JOIN = `FROM posts p
   LEFT JOIN categories c ON c.id = p.category_id
   LEFT JOIN albums a ON a.id = p.album_id`;
@@ -69,6 +70,7 @@ function toPost(r: Row): Post {
     tempo: (r.tempo as number | null) ?? null,
     video_url: r.video_url as string,
     notes: r.notes as string,
+    ...(typeof r.internal_notes === 'string' ? { internal_notes: r.internal_notes } : {}),
     created_at: r.created_at as string,
   };
 }
@@ -151,7 +153,18 @@ export interface PostQuery {
   instrument?: SongInstrument;
   q?: string;
   featured?: boolean;
-  sort?: 'recent' | 'title' | 'popular' | 'updated';
+  sort?:
+    | 'recent'
+    | 'updated'
+    | 'updated_asc'
+    | 'title'
+    | 'title_desc'
+    | 'artist'
+    | 'artist_desc'
+    | 'status'
+    | 'status_desc'
+    | 'popular'
+    | 'popular_asc';
   page: number;
   pageSize: number;
 }
@@ -159,8 +172,15 @@ export interface PostQuery {
 const SORTS: Record<NonNullable<PostQuery['sort']>, string> = {
   recent: 'COALESCE(p.published_at, p.created_at) DESC, p.id DESC',
   updated: 'p.updated_at DESC, p.id DESC',
-  title: 'p.title COLLATE NOCASE ASC',
+  updated_asc: 'p.updated_at ASC, p.id ASC',
+  title: 'p.title COLLATE NOCASE ASC, p.id ASC',
+  title_desc: 'p.title COLLATE NOCASE DESC, p.id DESC',
+  artist: 'p.artist COLLATE NOCASE ASC, p.title COLLATE NOCASE ASC, p.id ASC',
+  artist_desc: 'p.artist COLLATE NOCASE DESC, p.title COLLATE NOCASE DESC, p.id DESC',
+  status: "CASE WHEN p.status = 'published' THEN 0 ELSE 1 END ASC, p.title COLLATE NOCASE ASC, p.id ASC",
+  status_desc: "CASE WHEN p.status = 'draft' THEN 0 ELSE 1 END ASC, p.title COLLATE NOCASE ASC, p.id ASC",
   popular: 'p.views DESC, p.id DESC',
+  popular_asc: 'p.views ASC, p.id ASC',
 };
 
 function likeEscape(s: string): string {
@@ -366,7 +386,7 @@ export async function consumeFeedbackRateLimit(
 
 export async function getPostById(db: D1Database, id: number): Promise<Post | null> {
   const row = await db
-    .prepare(`SELECT ${FULL_COLUMNS} ${POSTS_JOIN} WHERE p.id = ?`)
+    .prepare(`SELECT ${ADMIN_FULL_COLUMNS} ${POSTS_JOIN} WHERE p.id = ?`)
     .bind(id)
     .first<Row>();
   return row ? toPost(row) : null;
@@ -413,12 +433,13 @@ export async function createPost(db: D1Database, p: CleanPost): Promise<Post> {
     const row = await db
       .prepare(
         `INSERT INTO posts (title, slug, artist, artist_id, album_id, category_id, album_art_key, content, content_format, song_key,
-           capo, tuning, instrument, tempo, difficulty, video_url, notes, tags, status, featured, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+           capo, tuning, instrument, tempo, difficulty, video_url, notes, internal_notes, tags, status, featured, published_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       )
       .bind(
         p.title, p.slug, relations.artist, relations.artistId, relations.albumId, p.category_id, p.album_art_key, p.content,
-        p.content_format, p.song_key, p.capo, p.tuning, p.instrument, p.tempo, p.difficulty, p.video_url, p.notes, p.tags,
+        p.content_format, p.song_key, p.capo, p.tuning, p.instrument, p.tempo, p.difficulty, p.video_url, p.notes,
+        p.internal_notes, p.tags,
         p.status, p.featured, publishedAt,
       )
       .first<{ id: number }>();
@@ -442,7 +463,8 @@ export async function updatePost(db: D1Database, id: number, p: CleanPost): Prom
              'category_id', category_id, 'album_art_key', album_art_key,
              'content', content, 'content_format', content_format, 'song_key', song_key, 'capo', capo, 'tuning', tuning,
              'instrument', instrument,
-             'tempo', tempo, 'difficulty', difficulty, 'video_url', video_url, 'notes', notes, 'tags', tags,
+             'tempo', tempo, 'difficulty', difficulty, 'video_url', video_url, 'notes', notes,
+             'internal_notes', internal_notes, 'tags', tags,
              'status', status, 'featured', featured
            ) FROM posts WHERE id = ?`,
         )
@@ -450,13 +472,14 @@ export async function updatePost(db: D1Database, id: number, p: CleanPost): Prom
       db.prepare(
         `UPDATE posts SET title = ?, slug = ?, artist = ?, artist_id = ?, album_id = ?, category_id = ?, album_art_key = ?,
            content = ?, content_format = ?, song_key = ?, capo = ?, tuning = ?, instrument = ?, tempo = ?, difficulty = ?, video_url = ?, notes = ?,
-           tags = ?, status = ?, featured = ?,
+           internal_notes = ?, tags = ?, status = ?, featured = ?,
            published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, ?) ELSE published_at END,
            updated_at = ?
          WHERE id = ?`,
       ).bind(
         p.title, p.slug, relations.artist, relations.artistId, relations.albumId, p.category_id, p.album_art_key, p.content,
-        p.content_format, p.song_key, p.capo, p.tuning, p.instrument, p.tempo, p.difficulty, p.video_url, p.notes, p.tags,
+        p.content_format, p.song_key, p.capo, p.tuning, p.instrument, p.tempo, p.difficulty, p.video_url, p.notes,
+        p.internal_notes, p.tags,
         p.status, p.featured, p.status, now(), now(), id,
       ),
     ]);
@@ -1071,6 +1094,8 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
           ? `COALESCE(json_extract(value, '$.instrument'), CASE WHEN lower(json_extract(value, '$.tuning')) LIKE '%ukulele%' THEN 'ukulele' ELSE 'guitar' END)`
           : column === 'image_key'
             ? `COALESCE(json_extract(value, '$.${column}'), '')`
+            : column === 'internal_notes'
+              ? `COALESCE(json_extract(value, '$.${column}'), '')`
           : `json_extract(value, '$.${column}')`,
       )
       .join(', ');
@@ -1091,7 +1116,7 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
     'posts',
     [
       'id', 'title', 'slug', 'artist', 'category_id', 'content', 'content_format', 'song_key', 'capo', 'tuning', 'instrument', 'tempo',
-      'difficulty', 'video_url', 'notes', 'tags', 'status', 'featured', 'views', 'published_at', 'created_at', 'updated_at',
+      'difficulty', 'video_url', 'notes', 'internal_notes', 'tags', 'status', 'featured', 'views', 'published_at', 'created_at', 'updated_at',
       'album_art_key', 'artist_id', 'album_id',
     ],
     tables.posts,

@@ -66,7 +66,7 @@ export function renderSheet(content: string, format: ContentFormat, semitones: n
     } else {
       chunks.push({ bar: null, source: seg.source });
     }
-    return chunks.map(({ bar, source }) => {
+    const rendered = chunks.map(({ bar, source }) => {
       try {
         // ChordSheetJS' HTML formatter does not escape text, so escape the source up front.
         // (Chord names never contain &, < or >, so transposition is unaffected.)
@@ -88,6 +88,9 @@ export function renderSheet(content: string, format: ContentFormat, semitones: n
         return `<div class="parse-error"><strong>Could not parse this section:</strong> ${esc(msg)}<pre>${esc(source)}</pre></div>`;
       }
     }).join('\n');
+    return seg.type === 'intro'
+      ? `<section class="song-intro"><h2>${esc(seg.label || 'Intro')}</h2>${rendered}</section>`
+      : rendered;
   });
 
   return { html: parts.join('\n'), chords, segments, errors };

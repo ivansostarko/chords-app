@@ -36,6 +36,14 @@ describe('validatePost', () => {
   it('fills defaults and builds a slug', () => {
     const p = validatePost({ title: 'Hello', artist: 'World' });
     expect(p).toMatchObject({ slug: 'hello-world', status: 'draft', capo: 0, content_format: 'chordpro', featured: 0, instrument: 'guitar' });
+    expect(p.internal_notes).toBe('');
+  });
+  it('validates private internal notes independently from public song notes', () => {
+    expect(validatePost({ title: 'Song', notes: 'Public note', internal_notes: 'Private note' })).toMatchObject({
+      notes: 'Public note',
+      internal_notes: 'Private note',
+    });
+    expect(() => validatePost({ title: 'Song', internal_notes: 'x'.repeat(5001) })).toThrow(HttpError);
   });
   it('infers ukulele for legacy tuning strings and validates explicit instrument choices', () => {
     expect(validatePost({ title: 'Ukulele tune', tuning: 'Ukulele (G C E A)' }).instrument).toBe('ukulele');

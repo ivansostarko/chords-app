@@ -76,6 +76,7 @@ export interface CleanPost {
   difficulty: Difficulty;
   video_url: string;
   notes: string;
+  internal_notes: string;
   tags: string;
   status: PostStatus;
   featured: number;
@@ -242,6 +243,7 @@ export function validatePost(input: PostInput): CleanPost {
     else e.instrument = 'Choose guitar or ukulele';
   }
   const notes = str(input?.notes, 5000, 'notes', e);
+  const internal_notes = str(input?.internal_notes, 5000, 'internal_notes', e);
   const tags = normalizeTags(input?.tags).join(',');
   fail(e);
 
@@ -263,6 +265,7 @@ export function validatePost(input: PostInput): CleanPost {
     difficulty,
     video_url,
     notes,
+    internal_notes,
     tags,
     status,
     featured: input?.featured ? 1 : 0,

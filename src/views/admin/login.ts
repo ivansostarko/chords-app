@@ -11,6 +11,7 @@ export function loginView(): View {
   let turnstileToken = '';
   let turnstileWidgetId = '';
   let destroyed = false;
+  let submitPending = false;
 
   return {
     destroy() {
@@ -32,7 +33,7 @@ export function loginView(): View {
               <p class="muted">Manage songs and categories.</p>
               <label class="field"><span>Username</span><input name="username" autocomplete="username" required autofocus /></label>
               <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required /></label>
-              ${site.turnstile_site_key ? html`<div class="turnstile-widget" data-turnstile></div>` : ''}
+              ${site.turnstile_site_key ? html`<div class="turnstile-widget turnstile-widget--invisible" data-turnstile></div>` : ''}
               <p class="form-error" role="alert" hidden></p>
               <button class="btn btn-primary btn-block" type="submit">Sign in</button>
             </form>
@@ -44,38 +45,27 @@ export function loginView(): View {
         errEl.textContent = message;
         errEl.hidden = false;
       };
-      if (site.turnstile_site_key) {
-        const container = $('[data-turnstile]', form)!;
-        void loadTurnstile()
-          .then((turnstile) => {
-            if (destroyed || !container.isConnected) return;
-            turnstileWidgetId = turnstile.render(container, {
-              sitekey: site.turnstile_site_key,
-              action: 'admin_login',
-              theme: 'auto',
-              callback: (token) => {
-                turnstileToken = token;
-                errEl.hidden = true;
-              },
-              'error-callback': () => {
-                turnstileToken = '';
-                showError('Security verification could not complete. Please try again.');
-              },
-              'expired-callback': () => {
-                turnstileToken = '';
-                showError('Security verification expired. Please complete it again.');
-              },
-            });
-          })
-          .catch(() => {
-            if (!destroyed) showError('Unable to load the security check. Refresh the page and try again.');
-          });
-      }
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
+      const button = $('button[type="submit"]', form) as HTMLButtonElement;
+      async function submitLogin(): Promise<void> {
+        if (site.turnstile_site_key && !turnstileToken) {
+          if (!turnstileWidgetId || !window.turnstile) {
+            showError('The security check is still loading. Please try again in a moment.');
+            return;
+          }
+          submitPending = true;
+          button.disabled = true;
+          errEl.hidden = true;
+          try {
+            window.turnstile.execute(turnstileWidgetId);
+          } catch {
+            submitPending = false;
+            button.disabled = false;
+            showError('Security verification could not start. Please try again.');
+          }
+          return;
+        }
         const fd = new FormData(form);
-        const btn = form.querySelector('button')!;
-        btn.disabled = true;
+        button.disabled = true;
         errEl.hidden = true;
         try {
           const user = await api.auth.login(
@@ -87,10 +77,51 @@ export function loginView(): View {
           navigate(safeNext, true);
         } catch (err) {
           turnstileToken = '';
+          submitPending = false;
           if (turnstileWidgetId) window.turnstile?.reset(turnstileWidgetId);
           showError(err instanceof ApiError ? err.message : 'Login failed');
-          btn.disabled = false;
+          button.disabled = false;
         }
+      }
+      if (site.turnstile_site_key) {
+        const container = $('[data-turnstile]', form)!;
+        void loadTurnstile()
+          .then((turnstile) => {
+            if (destroyed || !container.isConnected) return;
+            turnstileWidgetId = turnstile.render(container, {
+              sitekey: site.turnstile_site_key,
+              action: 'admin_login',
+              theme: 'auto',
+              size: 'invisible',
+              callback: (token) => {
+                turnstileToken = token;
+                errEl.hidden = true;
+                if (submitPending && !destroyed) {
+                  submitPending = false;
+                  void submitLogin();
+                }
+              },
+              'error-callback': () => {
+                turnstileToken = '';
+                submitPending = false;
+                button.disabled = false;
+                showError('Security verification could not complete. Please try again.');
+              },
+              'expired-callback': () => {
+                turnstileToken = '';
+                submitPending = false;
+                button.disabled = false;
+                showError('Security verification expired. Please complete it again.');
+              },
+            });
+          })
+          .catch(() => {
+            if (!destroyed) showError('Unable to load the security check. Refresh the page and try again.');
+          });
+      }
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        void submitLogin();
       });
     },
   };

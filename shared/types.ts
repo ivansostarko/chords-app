@@ -55,6 +55,7 @@ export interface Post extends PostSummary {
   tempo: number | null;
   video_url: string;
   notes: string;
+  internal_notes?: string;
   created_at: string;
 }
 
@@ -95,6 +96,7 @@ export interface PostInput {
   difficulty?: Difficulty;
   video_url?: string;
   notes?: string;
+  internal_notes?: string;
   tags?: string[] | string;
   status?: PostStatus;
   featured?: boolean;

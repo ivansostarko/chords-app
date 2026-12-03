@@ -5,6 +5,7 @@ interface TurnstileWidget {
       sitekey: string;
       action: string;
       theme: 'auto';
+      size: 'invisible';
       callback: (token: string) => void;
       'error-callback': () => void;
       'expired-callback': () => void;
@@ -12,6 +13,7 @@ interface TurnstileWidget {
   ): string;
   reset(widgetId: string): void;
   remove(widgetId: string): void;
+  execute(widgetId: string): void;
 }
 
 declare global {

@@ -20,7 +20,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 **For readers**
 - 🎼 **Chords over lyrics** rendered by [ChordSheetJS](https://github.com/martijnversluis/ChordSheetJS) — ChordPro, "chords over words" and Ultimate-Guitar formats
 - 💬 Hover a chord symbol to preview its chord diagram
-- 📄 Export a clean song sheet to PDF from the browser's print dialog
+- 📄 Export a clean song sheet, including alphaTex notation, to PDF from the browser's print dialog
 - 🔁 **Key-aware transposition** (G +3 → Bb, not A#), remembered per song
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎸 Choose Guitar or Ukulele for each song; chord diagrams use that instrument's voicings
@@ -40,10 +40,11 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 📄 Public privacy policy and terms of use
 
 **For you (admin)**
-- 🔐 Password login (Argon2id hash, signed HttpOnly cookie, rate-limited, Cloudflare Turnstile verification)
+- 🔐 Password login (Argon2id hash, signed HttpOnly cookie, rate-limited, invisible Cloudflare Turnstile verification)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
 - 🎼 Beat-by-beat visual tab editor with optional lyrics in the song editor; convert fret entries to alphaTex and choose tablature-only display
-- 🗂 Artist management with R2-hosted images · drafts & publishing · featured songs · view counts
+- 🗂 Artist management with live search and R2-hosted images · active songs & drafts · featured songs · view counts
+- 📝 Private admin-only internal song notes, plus searchable and sortable song tables
 - 🖼 Album cover uploads to private R2 storage, served through the app
 - 💾 Create and restore database backups in private R2, including linked album artwork
 - 📥 Import `.cho`/ChordPro text and Guitar Pro 3–7 files · restore earlier song revisions
@@ -251,6 +252,8 @@ E|-3---------|
 {end_of_alphatex}
 ```
 
+For an opening section, wrap the content in `{start_of_intro: Label}` … `{end_of_intro}` (or `{soi}` … `{eoi}`). Intro blocks use the selected song format; see [docs/CONTENT_FORMAT.md](docs/CONTENT_FORMAT.md).
+
 Pasting from a site that uses *chords above lyrics*? Choose **Chords over words** as the format and click **Convert → ChordPro**.
 
 ## API
@@ -316,7 +319,7 @@ The `0002_song_features.sql` migration historically added FTS5 search, song revi
 
 The `0003_tracking_settings.sql` migration adds persistent analytics settings. Use the admin **Settings** page for a GA4 measurement ID (`G-...`) and/or a Microsoft Clarity project ID. Arbitrary scripts are rejected. Optional trackers load only after visitors accept the analytics prompt; visitors may reject or reopen their choice via **Cookie settings** in the footer.
 
-The `0007_song_feedback.sql` migration adds per-song star ratings, comments, and D1-backed rate-limit buckets. Apply it locally or remotely before deploying the feedback APIs.
+The `0007_song_feedback.sql` migration adds per-song star ratings, comments, and D1-backed rate-limit buckets. Migration `0010_internal_song_notes.sql` adds private admin-only notes for songs. Apply migrations locally or remotely before deploying code that uses them.
 
 Album-art uploads use the `ALBUM_ART` R2 binding described above. The upload endpoint validates image type and size, uses generated object names, and exposes images through `/media/:key` rather than a public R2 URL.
 
