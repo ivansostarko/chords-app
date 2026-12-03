@@ -23,14 +23,15 @@ describe('renderSheet', () => {
     expect(r.html).toContain('class="chord">C</div>');
     expect(r.chords).toEqual(['G', 'C']);
   });
-  it('renders refren markers as a chorus and collects its chords', () => {
+  it('renders refren markers as a verse and collects its chords', () => {
     const refren = renderSheet('{start_of_refren}\n[G]Refren\n{end_of_refren}', 'chordpro', 0, '');
-    const chorus = renderSheet('{start_of_chorus}\n[G]Refren\n{end_of_chorus}', 'chordpro', 0, '');
+    const verse = renderSheet('{start_of_verse}\n[G]Refren\n{end_of_verse}', 'chordpro', 0, '');
     const shorthand = renderSheet('{sor}\n[C]Refren\n{eor}', 'chordpro', 0, '');
-    expect(refren.html).toBe(chorus.html);
+    expect(refren.html).toBe(verse.html);
     expect(refren.chords).toEqual(['G']);
     expect(shorthand.chords).toEqual(['C']);
-    expect(shorthand.html).toContain('chorus');
+    expect(shorthand.html).not.toContain('chorus');
+    expect(shorthand.html).not.toContain('paragraph chorus');
   });
   it('supports chords-over-words input', () => {
     const r = renderSheet('G       C\nHello world', 'chords_over_words', 0, '');

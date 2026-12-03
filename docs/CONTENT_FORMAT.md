@@ -40,7 +40,7 @@ Put each chord in square brackets right **before** the syllable where it's playe
 {end_of_bridge}
 ```
 
-Short forms `{sov}` `{eov}` `{soc}` `{eoc}` `{sob}` `{eob}` also work. To mark a chorus as a **refren**, use `{start_of_refren}` … `{end_of_refren}` or `{sor}` … `{eor}`; these render with the same chorus styling. Choruses get an accent bar; bridges a dashed bar.
+Short forms `{sov}` `{eov}` `{soc}` `{eoc}` `{sob}` `{eob}` also work. To mark a **refren**, use `{start_of_refren}` … `{end_of_refren}` or `{sor}` … `{eor}`; these render the same as verses, without a background. Choruses get an accent bar; bridges a dashed bar.
 
 ### Comments & instrumental lines
 

@@ -31,8 +31,8 @@ function parserFor(format: ContentFormat) {
 function normalizeRefrenMarkers(source: string): string {
   return source
     .replace(/\{\s*(?:start_of_refren|sor)\s*(?::\s*([^}]*))?\}/gi, (_match, label: string | undefined) =>
-      `{start_of_chorus${label === undefined ? '' : `: ${label}`}}`)
-    .replace(/\{\s*(?:end_of_refren|eor)\s*\}/gi, '{end_of_chorus}');
+      `{start_of_verse${label === undefined ? '' : `: ${label}`}}`)
+    .replace(/\{\s*(?:end_of_refren|eor)\s*\}/gi, '{end_of_verse}');
 }
 
 /** Renders the whole song body to HTML. alphaTex blocks become placeholders hydrated by alphatab.ts. */
