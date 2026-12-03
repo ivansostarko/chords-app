@@ -2513,12 +2513,14 @@ body.is-admin .site-footer {
   justify-content: center;
   min-height: 65px;
 }
-.turnstile-widget--invisible {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+.turnstile-widget--deferred {
+  position: fixed;
+  z-index: 1200;
+  inset: 50% auto auto 50%;
+  width: min(300px, calc(100vw - 24px));
   min-height: 0;
-  overflow: hidden;
+  margin: 0;
+  transform: translate(-50%, -50%);
 }
 
 /* ---------- Admin ---------- */

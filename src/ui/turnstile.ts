@@ -5,7 +5,8 @@ interface TurnstileWidget {
       sitekey: string;
       action: string;
       theme: 'auto';
-      size: 'invisible';
+      execution: 'execute';
+      appearance: 'interaction-only';
       callback: (token: string) => void;
       'error-callback': () => void;
       'expired-callback': () => void;

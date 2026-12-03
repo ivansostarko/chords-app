@@ -33,7 +33,7 @@ export function loginView(): View {
               <p class="muted">Manage songs and categories.</p>
               <label class="field"><span>Username</span><input name="username" autocomplete="username" required autofocus /></label>
               <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required /></label>
-              ${site.turnstile_site_key ? html`<div class="turnstile-widget turnstile-widget--invisible" data-turnstile></div>` : ''}
+              ${site.turnstile_site_key ? html`<div class="turnstile-widget turnstile-widget--deferred" data-turnstile></div>` : ''}
               <p class="form-error" role="alert" hidden></p>
               <button class="btn btn-primary btn-block" type="submit">Sign in</button>
             </form>
@@ -92,7 +92,8 @@ export function loginView(): View {
               sitekey: site.turnstile_site_key,
               action: 'admin_login',
               theme: 'auto',
-              size: 'invisible',
+              execution: 'execute',
+              appearance: 'interaction-only',
               callback: (token) => {
                 turnstileToken = token;
                 errEl.hidden = true;

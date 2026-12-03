@@ -262,7 +262,7 @@ export function songView(): View {
                     <button class="btn btn-primary" type="submit">Post comment</button>
                   </div>
                 </form>
-                ${site.turnstile_site_key ? html`<div class="turnstile-widget turnstile-widget--invisible comment-turnstile" data-comment-turnstile></div>` : ''}
+                ${site.turnstile_site_key ? html`<div class="turnstile-widget turnstile-widget--deferred comment-turnstile" data-comment-turnstile></div>` : ''}
                 <p class="feedback-status" data-comment-status role="status" aria-live="polite"></p>
                 <ol class="song-comments" data-comments aria-label="Song comments"></ol>
               </section>
@@ -399,7 +399,8 @@ export function songView(): View {
               sitekey: site.turnstile_site_key,
               action: 'song_comment',
               theme: 'auto',
-              size: 'invisible',
+              execution: 'execute',
+              appearance: 'interaction-only',
               callback: (token) => {
                 commentTurnstileToken = token;
                 if (commentSubmitPending) commentStatus.textContent = '';
