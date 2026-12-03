@@ -191,17 +191,21 @@ export function songView(): View {
                 </div>
                 <p class="feedback-status" data-rating-status role="status" aria-live="polite"></p>
                 <h2>Comments <span class="feedback-count" data-comment-count>(0)</span></h2>
-                <form class="comment-form" data-comment-form>
-                  <div class="field">
-                    <label for="comment-nickname">Nickname</label>
-                    <input id="comment-nickname" name="nickname" maxlength="40" autocomplete="nickname" required />
+                <form class="comment-form ${site.turnstile_site_key ? 'has-turnstile' : ''}" data-comment-form>
+                  <div class="comment-form-layout ${site.turnstile_site_key ? 'has-turnstile' : ''}">
+                    ${site.turnstile_site_key ? html`<div class="turnstile-widget comment-turnstile" data-comment-turnstile></div>` : ''}
+                    <div class="comment-form-fields">
+                      <div class="field">
+                        <label for="comment-nickname">Nickname</label>
+                        <input id="comment-nickname" name="nickname" maxlength="40" autocomplete="nickname" required />
+                      </div>
+                      <div class="field">
+                        <label for="comment-content">Comment</label>
+                        <textarea id="comment-content" name="content" rows="4" maxlength="2000" required></textarea>
+                      </div>
+                      <button class="btn btn-primary" type="submit">Post comment</button>
+                    </div>
                   </div>
-                  <div class="field">
-                    <label for="comment-content">Comment</label>
-                    <textarea id="comment-content" name="content" rows="4" maxlength="2000" required></textarea>
-                  </div>
-                  ${site.turnstile_site_key ? html`<div class="turnstile-widget" data-comment-turnstile></div>` : ''}
-                  <button class="btn btn-primary" type="submit">Post comment</button>
                 </form>
                 <p class="feedback-status" data-comment-status role="status" aria-live="polite"></p>
                 <ol class="song-comments" data-comments aria-label="Song comments"></ol>

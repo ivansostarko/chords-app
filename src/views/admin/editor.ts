@@ -2,6 +2,16 @@ import { ChordProFormatter, ChordsOverWordsParser, UltimateGuitarParser } from '
 import type { AlbumSummary, ContentFormat, Post, PostInput, PostRevision, SongComment, SongInstrument } from '../../../shared/types';
 import { slugify } from '../../../shared/slug';
 import { api, ApiError } from '../../api';
+import {
+  hasTabsOnlyAlphaTex,
+  initialTabGrid,
+  MAX_TAB_BEATS,
+  setAlphaTexStaffMode,
+  tabGridToAlphaTex,
+  tabStringNames,
+  upsertAlphaTexBlock,
+  type TabBeat,
+} from '../../render/alphatex-editor';
 import { importGuitarPro } from '../../render/alphatab';
 import { mountSheet, type MountedSheet } from '../../render/mount';
 import { splitSegments } from '../../render/segments';
@@ -20,6 +30,30 @@ const TUNINGS: Record<SongInstrument, string[]> = {
     'Full step down (D G C F A D)', 'Open G (D G D G B D)', 'Open D (D A D F# A D)', 'DADGAD (D A D G A D)'],
   ukulele: ['Ukulele (G C E A)', 'Ukulele (A D F# B)'],
 };
+const TAB_DURATIONS = [1, 2, 4, 8, 16, 32];
+
+function tabGridMarkup(beats: TabBeat[], instrument: SongInstrument) {
+  const strings = tabStringNames(instrument);
+  return html`
+    <div class="alpha-grid-scroll">
+      <table class="alpha-grid">
+        <caption class="sr-only">${instrument} tablature fret grid</caption>
+        <thead><tr><th scope="col">String</th>${beats.map((beat, index) => html`
+          <th scope="col"><label>Beat ${index + 1}
+            <select data-grid-duration="${index}" aria-label="Beat ${index + 1} note duration">
+              ${TAB_DURATIONS.map((duration) => html`<option value="${duration}" ${duration === beat.duration ? 'selected' : ''}>1/${duration}</option>`)}
+            </select>
+          </label></th>`)}
+        </tr></thead>
+        <tbody>${strings.map((name, stringIndex) => html`
+          <tr><th scope="row">${name}<span>${stringIndex + 1}</span></th>${beats.map((beat, beatIndex) => html`
+            <td><input type="number" min="0" max="36" inputmode="numeric" data-grid-fret="${beatIndex}" data-grid-string="${stringIndex}"
+              value="${beat.frets[stringIndex] ?? ''}" aria-label="Fret on ${name} string, beat ${beatIndex + 1}" /></td>`)}
+          </tr>`)}
+        </tbody>
+      </table>
+    </div>`;
+}
 
 const SNIPPETS: Record<string, { label: string; text: string; cursor?: number }> = {
   verse: { label: 'Verse', text: '{start_of_verse: Verse 1}\n\n{end_of_verse}\n', cursor: 26 },
@@ -57,6 +91,8 @@ function editorForm(
   albums: AlbumSummary[],
 ) {
   const instrument = p.instrument ?? (/ukulele/i.test(p.tuning ?? '') ? 'ukulele' : 'guitar');
+  const alphaTex = splitSegments(p.content ?? '').find((segment) => segment.type === 'alphatex');
+  const tabGrid = initialTabGrid(alphaTex?.source, instrument);
   const opt = (v: string, cur: string | undefined, label = v) => html`<option value="${v}" ${v === (cur ?? '') ? 'selected' : ''}>${label}</option>`;
   return html`
     <form class="editor" id="editor" novalidate>
@@ -108,6 +144,18 @@ function editorForm(
 [G]Write your [C]lyrics with [D]chords here
 {end_of_verse}">${p.content ?? ''}</textarea>
           <em class="field-error" data-for="content"></em>
+          <details class="meta-box alpha-grid-editor" data-alpha-grid ${alphaTex ? 'open' : ''}>
+            <summary>Visual alphaTex tablature editor</summary>
+            <p class="muted small">Enter fret numbers by string and beat (up to 16 beats). Converting replaces the first alphaTex block, or adds one while preserving the rest of the song.</p>
+            <label class="field alpha-grid-label"><span>Tab label</span><input data-grid-label value="${alphaTex?.label || 'Tab'}" maxlength="80" /></label>
+            <div data-tab-grid>${tabGridMarkup(tabGrid, instrument)}</div>
+            <div class="alpha-grid-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-tab-beat="add" ${tabGrid.length >= MAX_TAB_BEATS ? 'disabled' : ''}>Add beat</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-tab-beat="remove" ${tabGrid.length <= 1 ? 'disabled' : ''}>Remove last beat</button>
+              <label class="check"><input type="checkbox" data-tabs-only ${hasTabsOnlyAlphaTex(p.content ?? '') ? 'checked' : ''} /> Tablature only (hide standard notation)</label>
+              <button type="button" class="btn btn-primary btn-sm" data-act="apply-tab-grid">Convert grid to alphaTex</button>
+            </div>
+          </details>
           ${HELP}
 
           <details class="meta-box" open>
@@ -196,6 +244,18 @@ export function editorView(): View {
       const form = $('#editor', main) as HTMLFormElement;
       const f = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
       const content = f('content') as unknown as HTMLTextAreaElement;
+      const tabGrid = $('[data-tab-grid]', main)!;
+      let tabGridBeats = initialTabGrid(
+        splitSegments(post.content ?? '').find((segment) => segment.type === 'alphatex')?.source,
+        post.instrument ?? (/ukulele/i.test(post.tuning ?? '') ? 'ukulele' : 'guitar'),
+      );
+      let tabGridInstrument = post.instrument ?? (/ukulele/i.test(post.tuning ?? '') ? 'ukulele' : 'guitar');
+      const tabGridDrafts = new Map<SongInstrument, TabBeat[]>([[tabGridInstrument, tabGridBeats]]);
+      const paintTabGrid = () => {
+        setHTML(tabGrid, tabGridMarkup(tabGridBeats, tabGridInstrument));
+        $('[data-tab-beat="add"]', main)!.toggleAttribute('disabled', tabGridBeats.length >= MAX_TAB_BEATS);
+        $('[data-tab-beat="remove"]', main)!.toggleAttribute('disabled', tabGridBeats.length <= 1);
+      };
       const collect = (status?: string): PostInput => {
         const fd = new FormData(form);
         const s = (k: string) => String(fd.get(k) ?? '');
@@ -223,7 +283,11 @@ export function editorView(): View {
           status: (status ?? post.status ?? 'draft') as PostInput['status'],
         };
       };
-      current = () => JSON.stringify({ ...collect(), status: undefined });
+      current = () => JSON.stringify({
+        ...collect(),
+        status: undefined,
+        visualTabGrid: { instrument: tabGridInstrument, beats: tabGridBeats },
+      });
       initial = current();
 
       // ── Live preview ──────────────────────────────────────────────────
@@ -263,7 +327,26 @@ export function editorView(): View {
         datalist.replaceChildren(...TUNINGS[instrument].map((value) => new Option(value, value)));
         if (instrument === 'ukulele' && !/ukulele/i.test(tuning.value)) tuning.value = TUNINGS.ukulele[0]!;
         if (instrument === 'guitar' && /ukulele/i.test(tuning.value)) tuning.value = TUNINGS.guitar[0]!;
+        if (instrument !== tabGridInstrument) {
+          tabGridDrafts.set(tabGridInstrument, tabGridBeats);
+          tabGridInstrument = instrument;
+          tabGridBeats = tabGridDrafts.get(instrument) ?? initialTabGrid(undefined, instrument);
+          tabGridDrafts.set(instrument, tabGridBeats);
+          paintTabGrid();
+        }
         paintSoon();
+      });
+      tabGrid.addEventListener('input', (event) => {
+        const input = (event.target as HTMLElement).closest<HTMLInputElement>('[data-grid-fret]');
+        if (input) tabGridBeats[Number(input.dataset.gridFret)]!.frets[Number(input.dataset.gridString)] = input.value;
+      });
+      tabGrid.addEventListener('change', (event) => {
+        const select = (event.target as HTMLElement).closest<HTMLSelectElement>('[data-grid-duration]');
+        if (select) tabGridBeats[Number(select.dataset.gridDuration)]!.duration = Number(select.value);
+      });
+      $('[data-tabs-only]', main)!.addEventListener('change', (event) => {
+        content.value = setAlphaTexStaffMode(content.value, (event.target as HTMLInputElement).checked);
+        content.dispatchEvent(new Event('input', { bubbles: true }));
       });
 
       // ── Snippets & tools ──────────────────────────────────────────────
@@ -279,6 +362,34 @@ export function editorView(): View {
       };
       main.addEventListener('click', async (e) => {
         const t = e.target as Element;
+        const beatButton = t.closest<HTMLButtonElement>('[data-tab-beat]');
+        if (beatButton) {
+          if (beatButton.dataset.tabBeat === 'add' && tabGridBeats.length < MAX_TAB_BEATS) {
+            tabGridBeats.push({ duration: 4, frets: Array.from({ length: tabStringNames(tabGridInstrument).length }, () => '') });
+          } else if (beatButton.dataset.tabBeat === 'remove' && tabGridBeats.length > 1) {
+            tabGridBeats.pop();
+          }
+          paintTabGrid();
+          paintSoon();
+          return;
+        }
+        if (t.closest('[data-act="apply-tab-grid"]')) {
+          try {
+            const tempoValue = f('tempo').value;
+            const alphaTex = tabGridToAlphaTex(
+              tabGridBeats,
+              f('instrument').value as SongInstrument,
+              ($('[data-tabs-only]', main) as HTMLInputElement).checked,
+              tempoValue ? Number(tempoValue) : null,
+            );
+            content.value = upsertAlphaTexBlock(content.value, alphaTex, ($('[data-grid-label]', main) as HTMLInputElement).value);
+            content.dispatchEvent(new Event('input', { bubbles: true }));
+            toast('Tab converted to alphaTex', 'ok');
+          } catch (error) {
+            toast(error instanceof Error ? error.message : 'Could not convert tablature', 'error');
+          }
+          return;
+        }
         const snip = t.closest<HTMLElement>('[data-snippet]');
         if (snip) {
           const s = SNIPPETS[snip.dataset.snippet!]!;

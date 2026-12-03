@@ -117,6 +117,8 @@ alphaTex cheat-sheet:
 
 Full reference: <https://alphatab.net/docs/alphatex/introduction>. alphaTex blocks are not transposed (the fret numbers are absolute).
 
+In the admin song editor, expand **Visual alphaTex tablature editor** to enter fret numbers by string and beat. Choose a note duration for each beat and select **Convert grid to alphaTex**; this replaces the first alphaTex block or adds one without removing lyrics or other content. Existing alphaTex note events and chords are loaded into the grid when they use standard `fret.string` syntax. Choose **Tablature only** to hide standard notation; this writes `\staff {tabs}` into alphaTex while keeping the notes available as tablature.
+
 ## Metadata fields
 
 | Field | Notes |

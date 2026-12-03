@@ -30,7 +30,16 @@ export function renderChrome(site: SiteInfo): void {
           ${icon('menu', 20)}
         </button>
         <nav class="main-nav" id="main-nav" aria-label="Main">
-          <a href="/songs" data-nav="/songs">Songs</a>
+          <div class="nav-dropdown">
+            <a href="/songs" data-nav="/songs">Songs</a>
+            <details class="nav-submenu">
+              <summary aria-label="Filter songs by instrument"></summary>
+              <div class="nav-submenu-panel">
+                <a href="/songs?instrument=guitar">Guitar songs</a>
+                <a href="/songs?instrument=ukulele">Ukulele songs</a>
+              </div>
+            </details>
+          </div>
           <a href="/artists" data-nav="/artists">Artists</a>
           <a href="/albums" data-nav="/albums">Albums</a>
         </nav>
@@ -70,6 +79,7 @@ export function renderChrome(site: SiteInfo): void {
     menuToggle.setAttribute('aria-label', 'Open menu');
     menuToggle.innerHTML = icon('menu', 20).value;
     mainNav.classList.remove('is-open');
+    mainNav.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((details) => (details.open = false));
   };
   menuToggle.addEventListener('click', () => {
     const open = menuToggle.getAttribute('aria-expanded') !== 'true';

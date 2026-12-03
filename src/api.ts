@@ -54,6 +54,7 @@ export interface PostListParams {
   category?: string;
   tag?: string;
   artist?: string;
+  instrument?: 'guitar' | 'ukulele';
   featured?: boolean;
   sort?: 'recent' | 'title' | 'popular';
   page?: number;

@@ -8,6 +8,7 @@ import type {
   PostRevision,
   PostSummary,
   SongComment,
+  SongInstrument,
   SongRatingSummary,
   TrackingSettings,
 } from '../shared/types';
@@ -147,6 +148,7 @@ export interface PostQuery {
   categoryId?: number | 'none';
   tag?: string;
   artist?: string;
+  instrument?: SongInstrument;
   q?: string;
   featured?: boolean;
   sort?: 'recent' | 'title' | 'popular' | 'updated';
@@ -189,6 +191,10 @@ export async function listPosts(db: D1Database, q: PostQuery): Promise<Paginated
   if (q.artist) {
     where.push('p.artist = ? COLLATE NOCASE');
     params.push(q.artist);
+  }
+  if (q.instrument) {
+    where.push('p.instrument = ?');
+    params.push(q.instrument);
   }
   if (q.featured) where.push('p.featured = 1');
   if (q.q) {

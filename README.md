@@ -24,6 +24,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🔁 **Key-aware transposition** (G +3 → Bb, not A#), remembered per song
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎸 Choose Guitar or Ukulele for each song; chord diagrams use that instrument's voicings
+- 🎼 Browse all songs or filter the song list to guitar or ukulele
 - 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
 - ⭐ Anonymous star ratings and nickname-based comments on each song; comment submissions are protected by Turnstile
 - 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
@@ -38,6 +39,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 **For you (admin)**
 - 🔐 Password login (Argon2id hash, signed HttpOnly cookie, rate-limited, Cloudflare Turnstile verification)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
+- 🎼 Visual tablature grid in the song editor; convert fret entries to alphaTex and choose tablature-only display
 - 🗂 Full artist management · drafts & publishing · featured songs · view counts
 - 🖼 Album cover uploads to private R2 storage, served through the app
 - 💾 Create and restore database backups in private R2, including linked album artwork

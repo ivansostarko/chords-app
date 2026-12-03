@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import {
+  hasTabsOnlyAlphaTex,
+  initialTabGrid,
+  parseAlphaTexTab,
+  setAlphaTexStaffMode,
+  tabGridToAlphaTex,
+  upsertAlphaTexBlock,
+} from '../src/render/alphatex-editor';
+
+describe('alphaTex visual editor', () => {
+  it('parses note events and chords into a tablature grid', () => {
+    const beats = parseAlphaTexTab(':8 0.6 (0.3 2.2) r | :4 3.1', 6);
+    expect(beats.slice(0, 4)).toEqual([
+      { duration: 8, frets: ['', '', '', '', '', '0'] },
+      { duration: 8, frets: ['', '2', '0', '', '', ''] },
+      { duration: 8, frets: ['', '', '', '', '', ''] },
+      { duration: 4, frets: ['3', '', '', '', '', ''] },
+    ]);
+  });
+
+  it('converts grid entries into playable alphaTex for each instrument', () => {
+    const guitar = initialTabGrid();
+    guitar[0]!.frets[0] = '0';
+    guitar[1]!.frets[1] = '2';
+    expect(tabGridToAlphaTex(guitar, 'guitar', false, 100)).toContain(
+      '\\tempo 100\n.\n\\track "Guitar"\n\\staff {score tabs}\n\\tuning (E4 B3 G3 D3 A2 E2)\n:4 0.1 :4 2.2',
+    );
+
+    const ukulele = initialTabGrid(undefined, 'ukulele');
+    ukulele[0]!.frets[0] = '3';
+    expect(tabGridToAlphaTex(ukulele, 'ukulele', true, null)).toContain(
+      '\\track "Ukulele"\n\\staff {tabs}\n\\tuning (A4 E4 C4 G4)\n:4 3.1',
+    );
+  });
+
+  it('rejects empty or invalid fret grids', () => {
+    expect(() => tabGridToAlphaTex(initialTabGrid(), 'guitar', false, null)).toThrow('Enter at least one fret');
+    const beats = initialTabGrid();
+    beats[0]!.frets[0] = '37';
+    expect(() => tabGridToAlphaTex(beats, 'guitar', false, null)).toThrow('Enter a fret from 0 to 36');
+    expect(() => tabGridToAlphaTex(initialTabGrid(), 'guitar', false, 401)).toThrow('Tempo must be a whole number');
+  });
+
+  it('updates alphaTex blocks to tablature-only mode without changing surrounding lyrics', () => {
+    const content = '[G]Verse\n{start_of_alphatex: Riff}\n\\staff {score tabs}\n:4 0.1\n{end_of_alphatex}\n[C]Outro';
+    const tabsOnly = setAlphaTexStaffMode(content, true);
+    expect(tabsOnly).toContain('[G]Verse\n{start_of_alphatex: Riff}\n\\staff {tabs}\n:4 0.1\n{end_of_alphatex}\n[C]Outro');
+    expect(hasTabsOnlyAlphaTex(tabsOnly)).toBe(true);
+    expect(hasTabsOnlyAlphaTex(setAlphaTexStaffMode(tabsOnly, false))).toBe(false);
+    expect(setAlphaTexStaffMode('{start_of_alphatex}\n:4 0.1\n{end_of_alphatex}', true)).toContain('\\staff {tabs}');
+  });
+
+  it('replaces an existing alphaTex block or appends one while preserving other content', () => {
+    expect(upsertAlphaTexBlock('[G]Verse\n\n[C]Outro', '.\n\\staff {tabs}', 'Edited')).toContain(
+      '[G]Verse\n\n[C]Outro\n\n{start_of_alphatex: Edited}',
+    );
+    expect(upsertAlphaTexBlock('{start_of_alphatex: Old}\nold\n{end_of_alphatex}', 'new', 'New')).toBe(
+      '{start_of_alphatex: New}\nnew\n{end_of_alphatex}',
+    );
+  });
+});
