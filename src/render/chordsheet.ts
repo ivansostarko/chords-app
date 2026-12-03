@@ -28,6 +28,13 @@ function parserFor(format: ContentFormat) {
   }
 }
 
+function normalizeRefrenMarkers(source: string): string {
+  return source
+    .replace(/\{\s*(?:start_of_refren|sor)\s*(?::\s*([^}]*))?\}/gi, (_match, label: string | undefined) =>
+      `{start_of_chorus${label === undefined ? '' : `: ${label}`}}`)
+    .replace(/\{\s*(?:end_of_refren|eor)\s*\}/gi, '{end_of_chorus}');
+}
+
 /** Renders the whole song body to HTML. alphaTex blocks become placeholders hydrated by alphatab.ts. */
 export function renderSheet(content: string, format: ContentFormat, semitones: number, targetKey: string): RenderedSheet {
   const segments = splitSegments(content);
@@ -70,7 +77,8 @@ export function renderSheet(content: string, format: ContentFormat, semitones: n
       try {
         // ChordSheetJS' HTML formatter does not escape text, so escape the source up front.
         // (Chord names never contain &, < or >, so transposition is unaffected.)
-        const song = parserFor(format).parse(escapeSource(source));
+        const normalizedSource = format === 'chordpro' ? normalizeRefrenMarkers(source) : source;
+        const song = parserFor(format).parse(escapeSource(normalizedSource));
         for (const line of song.lines) {
           for (const item of line.items as unknown as { chords?: unknown }[]) {
             if (typeof item.chords === 'string' && item.chords.trim()) {

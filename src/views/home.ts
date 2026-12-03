@@ -14,14 +14,30 @@ export function homeView(): View {
         html`
           <section class="hero">
             <div class="container hero-inner">
-              <p class="eyebrow">${icon('music', 14)} Songbook</p>
-              <h1 class="hero-title">${site.name}</h1>
-              <p class="hero-sub">${site.description}</p>
-              <form class="hero-search" role="search" action="/songs">
-                ${icon('search', 20)}
-                <input name="q" type="search" placeholder="Find a song or artist" aria-label="Search songs" />
-                <button class="btn btn-primary" type="submit">Search</button>
-              </form>
+              <div class="hero-copy">
+                <p class="eyebrow">${icon('music', 14)} The ${site.name} songbook</p>
+                <h1 class="hero-title">Find your next <span>favorite song.</span></h1>
+                <p class="hero-sub">${site.description}</p>
+                <form class="hero-search" role="search" action="/songs">
+                  ${icon('search', 20)}
+                  <input name="q" type="search" placeholder="Search songs, artists, lyrics…" aria-label="Search songs" />
+                  <button class="btn btn-primary" type="submit">${icon('search', 16)} Search</button>
+                </form>
+                <div class="hero-links">
+                  <a class="hero-link" href="/songs">Browse all songs <span aria-hidden="true">→</span></a>
+                  <a class="hero-link" href="/artists">Explore artists <span aria-hidden="true">→</span></a>
+                </div>
+              </div>
+              <div class="hero-visual" aria-hidden="true">
+                <div class="hero-record"></div>
+                <div class="hero-sheet">
+                  <div class="hero-sheet-head"><span>YOUR NEXT SET</span><span>♪</span></div>
+                  <div class="hero-chords"><span>G</span><span>D</span><span>Em</span><span>C</span></div>
+                  <div class="hero-staff"></div>
+                  <div class="hero-sheet-foot"><span>CHORDS · LYRICS · TABS</span><span>01 — ∞</span></div>
+                </div>
+                <div class="hero-sticker">PLAY<br />YOUR WAY</div>
+              </div>
             </div>
           </section>
           <div class="container home-grid">

@@ -68,6 +68,7 @@ const SNIPPETS: Record<string, { label: string; text: string; cursor?: number }>
   intro: { label: 'Intro', text: '{start_of_intro}\n\n{end_of_intro}\n', cursor: 17 },
   verse: { label: 'Verse', text: '{start_of_verse: Verse 1}\n\n{end_of_verse}\n', cursor: 26 },
   chorus: { label: 'Chorus', text: '{start_of_chorus}\n\n{end_of_chorus}\n', cursor: 18 },
+  refren: { label: 'Refren', text: '{start_of_refren}\n\n{end_of_refren}\n', cursor: 18 },
   bridge: { label: 'Bridge', text: '{start_of_bridge: Bridge}\n\n{end_of_bridge}\n', cursor: 26 },
   chord: { label: '[Chord]', text: '[]', cursor: 1 },
   comment: { label: 'Comment', text: '{comment: }', cursor: 10 },
@@ -86,7 +87,8 @@ const HELP = html`
     <summary>${icon('keyboard', 15)} Format cheat-sheet</summary>
     <div class="help-body">
       <p><b>ChordPro</b> — chords in brackets before the syllable: <code>[G]Hello [D/F#]world</code></p>
-      <p>Sections: <code>{start_of_verse: Verse 1}</code> … <code>{end_of_verse}</code>, also <code>chorus</code>, <code>bridge</code>. Comment: <code>{comment: Repeat x2}</code></p>
+      <p>Sections: <code>{start_of_verse: Verse 1}</code> … <code>{end_of_verse}</code>, also <code>chorus</code>, <code>refren</code>, <code>bridge</code>. Comment: <code>{comment: Repeat x2}</code></p>
+      <p><b>Refren</b> — use <code>{start_of_refren}</code> … <code>{end_of_refren}</code> (or <code>{sor}</code> … <code>{eor}</code>). It renders with the same chorus styling.</p>
       <p><b>Intro</b> — wrap the opening with <code>{start_of_intro}</code> … <code>{end_of_intro}</code> (or <code>{soi}</code> … <code>{eoi}</code>). Intro text uses the selected song format.</p>
       <p><b>Chords over words</b> — paste lines of chords above lyrics; switch format and use <i>Convert → ChordPro</i>.</p>
       <p><b>ASCII tab</b> — <code>{start_of_tab: Label}</code> … <code>{end_of_tab}</code> (rendered monospace, not transposed).</p>

@@ -233,8 +233,12 @@ export function songView(): View {
             </section>
 
             <div class="container song-body">
-              <section class="diagrams" id="diagrams" aria-label="Chord diagrams" ${prefs.diagrams ? '' : 'hidden'}></section>
               <div class="sheet ${prefs.columns ? 'sheet--columns' : ''}" id="sheet" style="--sheet-size:${prefs.fontSize}px"></div>
+              <section class="song-chord-reference" id="chord-reference" aria-labelledby="chord-reference-title" hidden>
+                <h2 id="chord-reference-title">Chords used</h2>
+                <div class="song-chord-names" id="chord-names" role="list"></div>
+                <section class="diagrams" id="diagrams" aria-label="Chord diagrams" ${prefs.diagrams ? '' : 'hidden'}></section>
+              </section>
               ${p.notes ? html`<aside class="song-notes"><h2>Notes</h2><p>${p.notes}</p></aside>` : ''}
               ${video ? html`<section class="song-video"><h2>Video</h2><div class="video-frame"><iframe src="${video}" title="Video for ${p.title}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></section>` : ''}
               <section class="song-feedback" id="song-feedback" aria-label="Song ratings and comments">
@@ -445,6 +449,8 @@ export function songView(): View {
       });
 
       const sheetEl = $('#sheet', outlet)!;
+      const chordReferenceEl = $('#chord-reference', outlet)!;
+      const chordNamesEl = $('#chord-names', outlet)!;
       const diagramsEl = $('#diagrams', outlet)!;
       let hoveredChord: HTMLElement | null = null;
       let chordTooltip: HTMLDivElement | null = null;
@@ -544,6 +550,14 @@ export function songView(): View {
         sheet?.destroy();
         const key = p.song_key ? transposeKey(p.song_key, semitones) : '';
         sheet = mountSheet(sheetEl, p.content, p.content_format, { semitones, targetKey: key, player: true });
+        chordReferenceEl.hidden = sheet.chords.length === 0;
+        chordNamesEl.replaceChildren(...sheet.chords.map((name) => {
+          const item = document.createElement('span');
+          item.className = 'song-chord-name';
+          item.setAttribute('role', 'listitem');
+          item.textContent = name;
+          return item;
+        }));
         $('#semi', outlet)!.textContent = semitones > 0 ? `+${semitones}` : String(semitones);
         $('#key-fact', outlet)!.innerHTML = p.song_key
           ? semitones
