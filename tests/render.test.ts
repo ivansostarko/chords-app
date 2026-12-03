@@ -27,7 +27,11 @@ describe('renderSheet', () => {
     const refren = renderSheet('{start_of_refren}\n[G]Refren\n{end_of_refren}', 'chordpro', 0, '');
     const verse = renderSheet('{start_of_verse}\n[G]Refren\n{end_of_verse}', 'chordpro', 0, '');
     const shorthand = renderSheet('{sor}\n[C]Refren\n{eor}', 'chordpro', 0, '');
+    const labeled = renderSheet('{start_of_refren: Refren}\n[G]Text\n{end_of_refren}', 'chordpro', 0, '');
+    const labeledVerse = renderSheet('{start_of_verse: Refren}\n[G]Text\n{end_of_verse}', 'chordpro', 0, '');
     expect(refren.html).toBe(verse.html);
+    expect(labeled.html).toBe(labeledVerse.html);
+    expect(labeled.html).toContain('Refren');
     expect(refren.chords).toEqual(['G']);
     expect(shorthand.chords).toEqual(['C']);
     expect(shorthand.html).not.toContain('chorus');

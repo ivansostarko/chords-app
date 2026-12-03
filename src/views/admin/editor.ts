@@ -68,7 +68,7 @@ const SNIPPETS: Record<string, { label: string; text: string; cursor?: number }>
   intro: { label: 'Intro', text: '{start_of_intro}\n\n{end_of_intro}\n', cursor: 17 },
   verse: { label: 'Verse', text: '{start_of_verse: Verse 1}\n\n{end_of_verse}\n', cursor: 26 },
   chorus: { label: 'Chorus', text: '{start_of_chorus}\n\n{end_of_chorus}\n', cursor: 18 },
-  refren: { label: 'Refren', text: '{start_of_refren}\n\n{end_of_refren}\n', cursor: 18 },
+  refren: { label: 'Refren', text: '{start_of_refren: Refren}\n\n{end_of_refren}\n', cursor: 26 },
   bridge: { label: 'Bridge', text: '{start_of_bridge: Bridge}\n\n{end_of_bridge}\n', cursor: 26 },
   chord: { label: '[Chord]', text: '[]', cursor: 1 },
   comment: { label: 'Comment', text: '{comment: }', cursor: 10 },
