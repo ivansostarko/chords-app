@@ -35,23 +35,31 @@ const TAB_DURATIONS = [1, 2, 4, 8, 16, 32];
 function tabGridMarkup(beats: TabBeat[], instrument: SongInstrument) {
   const strings = tabStringNames(instrument);
   return html`
-    <div class="alpha-grid-scroll">
-      <table class="alpha-grid">
-        <caption class="sr-only">${instrument} tablature fret grid</caption>
-        <thead><tr><th scope="col">String</th>${beats.map((beat, index) => html`
-          <th scope="col"><label>Beat ${index + 1}
-            <select data-grid-duration="${index}" aria-label="Beat ${index + 1} note duration">
-              ${TAB_DURATIONS.map((duration) => html`<option value="${duration}" ${duration === beat.duration ? 'selected' : ''}>1/${duration}</option>`)}
-            </select>
-          </label></th>`)}
-        </tr></thead>
-        <tbody>${strings.map((name, stringIndex) => html`
-          <tr><th scope="row">${name}<span>${stringIndex + 1}</span></th>${beats.map((beat, beatIndex) => html`
-            <td><input type="number" min="0" max="36" inputmode="numeric" data-grid-fret="${beatIndex}" data-grid-string="${stringIndex}"
-              value="${beat.frets[stringIndex] ?? ''}" aria-label="Fret on ${name} string, beat ${beatIndex + 1}" /></td>`)}
-          </tr>`)}
-        </tbody>
-      </table>
+    <div class="alpha-score" aria-label="${instrument} tab beat editor">
+      <div class="alpha-beat-list">
+        ${beats.map((beat, beatIndex) => html`
+          <fieldset class="alpha-beat">
+            <legend class="sr-only">Beat ${beatIndex + 1}</legend>
+            <div class="alpha-beat-head">
+              <strong>Beat ${String(beatIndex + 1).padStart(2, '0')}</strong>
+              <select data-grid-duration="${beatIndex}" aria-label="Beat ${beatIndex + 1} note duration">
+                ${TAB_DURATIONS.map((duration) => html`<option value="${duration}" ${duration === beat.duration ? 'selected' : ''}>1/${duration}</option>`)}
+              </select>
+              <button type="button" class="alpha-beat-remove" data-tab-beat="remove-at" data-beat-index="${beatIndex}"
+                aria-label="Remove beat ${beatIndex + 1}" title="Remove beat" ${beats.length <= 1 ? 'disabled' : ''}>×</button>
+            </div>
+            <div class="alpha-beat-strings">
+              ${strings.map((name, stringIndex) => html`
+                <label class="alpha-string">
+                  <span class="alpha-string-name">${name}<small>${stringIndex + 1}</small></span>
+                  <span class="alpha-string-line">
+                    <input type="number" min="0" max="36" inputmode="numeric" data-grid-fret="${beatIndex}" data-grid-string="${stringIndex}"
+                      value="${beat.frets[stringIndex] ?? ''}" aria-label="Fret on ${name} string, beat ${beatIndex + 1}" placeholder="–" />
+                  </span>
+                </label>`)}
+            </div>
+          </fieldset>`)}
+      </div>
     </div>`;
 }
 
@@ -146,9 +154,9 @@ function editorForm(
           <em class="field-error" data-for="content"></em>
           <details class="meta-box alpha-grid-editor" data-alpha-grid ${alphaTex ? 'open' : ''}>
             <summary>Visual alphaTex tablature editor</summary>
-            <p class="muted small">Enter fret numbers by string and beat (up to 16 beats). Converting replaces the first alphaTex block, or adds one while preserving the rest of the song.</p>
+            <p class="muted small">Edit each beat like a small tab staff. Leave a string blank to mute it; use 0 for an open string. Changes convert to a playable alphaTex block.</p>
             <label class="field alpha-grid-label"><span>Tab label</span><input data-grid-label value="${alphaTex?.label || 'Tab'}" maxlength="80" /></label>
-            <div data-tab-grid>${tabGridMarkup(tabGrid, instrument)}</div>
+            <div class="alpha-grid-wrap" data-tab-grid>${tabGridMarkup(tabGrid, instrument)}</div>
             <div class="alpha-grid-actions">
               <button type="button" class="btn btn-ghost btn-sm" data-tab-beat="add" ${tabGrid.length >= MAX_TAB_BEATS ? 'disabled' : ''}>Add beat</button>
               <button type="button" class="btn btn-ghost btn-sm" data-tab-beat="remove" ${tabGrid.length <= 1 ? 'disabled' : ''}>Remove last beat</button>
@@ -368,6 +376,8 @@ export function editorView(): View {
             tabGridBeats.push({ duration: 4, frets: Array.from({ length: tabStringNames(tabGridInstrument).length }, () => '') });
           } else if (beatButton.dataset.tabBeat === 'remove' && tabGridBeats.length > 1) {
             tabGridBeats.pop();
+          } else if (beatButton.dataset.tabBeat === 'remove-at' && tabGridBeats.length > 1) {
+            tabGridBeats.splice(Number(beatButton.dataset.beatIndex), 1);
           }
           paintTabGrid();
           paintSoon();

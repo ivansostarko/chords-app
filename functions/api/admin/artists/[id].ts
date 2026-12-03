@@ -5,8 +5,8 @@ import { deleteArtist, updateArtist } from '../../../../server/repo';
 import { validateArtist } from '../../../../server/validate';
 
 export const onRequestPut: Handler = handle(async ({ env, params, request }) => {
-  const name = validateArtist(await readJson<ArtistInput>(request));
-  return json(await updateArtist(env.DB, idParam(params.id), name));
+  const artist = validateArtist(await readJson<ArtistInput>(request));
+  return json(await updateArtist(env.DB, idParam(params.id), artist.name, artist.image_key));
 });
 
 export const onRequestDelete: Handler = handle(async ({ env, params }) => {

@@ -90,11 +90,20 @@ export interface CleanAlbum {
   cover_art_key: string;
 }
 
-export function validateArtist(input: ArtistInput): string {
+export function validateArtist(input: ArtistInput): { name: string; image_key?: string } {
   const errors: Errors = {};
   const name = str(input?.name, 120, 'name', errors, true);
+  const image_key = input?.image_key === undefined ? undefined : str(input.image_key, 41, 'image_key', errors);
+  if (
+    image_key &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:jpg|png|webp|avif)$/.test(
+      image_key,
+    )
+  ) {
+    errors.image_key = 'Invalid artist image key';
+  }
   fail(errors);
-  return name;
+  return image_key === undefined ? { name } : { name, image_key };
 }
 
 export function validateAlbum(input: AlbumInput): CleanAlbum {

@@ -66,6 +66,7 @@ export function songItem(p: PostSummary): Raw {
         </span>
         <span class="song-meta">
           ${p.capo ? html`<span class="chip chip--plain">Capo ${p.capo}</span>` : ''}
+          <span class="chip chip--plain instrument-chip">${p.instrument === 'ukulele' ? 'Ukulele tab' : 'Guitar tab'}</span>
           <span class="chip chip--plain diff diff--${p.difficulty}">${DIFFICULTY_LABEL[p.difficulty]}</span>
         </span>
       </a>

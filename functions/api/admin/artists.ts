@@ -7,6 +7,6 @@ import { validateArtist } from '../../../server/validate';
 export const onRequestGet: Handler = handle(async ({ env }) => json(await listArtists(env.DB, true)));
 
 export const onRequestPost: Handler = handle(async ({ env, request }) => {
-  const name = validateArtist(await readJson<ArtistInput>(request));
-  return json(await createArtist(env.DB, name), { status: 201 });
+  const artist = validateArtist(await readJson<ArtistInput>(request));
+  return json(await createArtist(env.DB, artist.name, artist.image_key ?? ''), { status: 201 });
 });

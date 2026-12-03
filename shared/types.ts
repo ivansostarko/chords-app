@@ -139,12 +139,14 @@ export interface TrackingSettings {
 export interface ArtistSummary {
   id: number;
   artist: string;
+  image_key: string;
   count: number;
   album_count: number;
 }
 
 export interface ArtistInput {
   name: string;
+  image_key?: string;
 }
 
 export interface AlbumSummary {

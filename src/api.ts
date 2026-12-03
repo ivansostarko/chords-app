@@ -123,9 +123,10 @@ export const api = {
     updateSettings: (s: TrackingSettings) => request<TrackingSettings>('PUT', '/api/admin/settings', s),
     categories: () => request<Category[]>('GET', '/api/admin/categories'),
     artists: () => request<ArtistSummary[]>('GET', '/api/admin/artists'),
-    createArtist: (artist: ArtistInput) => request<{ id: number; name: string }>('POST', '/api/admin/artists', artist),
+    createArtist: (artist: ArtistInput) =>
+      request<{ id: number; name: string; image_key: string }>('POST', '/api/admin/artists', artist),
     updateArtist: (id: number, artist: ArtistInput) =>
-      request<{ id: number; name: string }>('PUT', `/api/admin/artists/${id}`, artist),
+      request<{ id: number; name: string; image_key: string }>('PUT', `/api/admin/artists/${id}`, artist),
     deleteArtist: (id: number) => request<void>('DELETE', `/api/admin/artists/${id}`),
     albums: () => request<AlbumSummary[]>('GET', '/api/admin/albums'),
     createAlbum: (album: AlbumInput) => request<AlbumSummary>('POST', '/api/admin/albums', album),

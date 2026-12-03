@@ -81,6 +81,7 @@ export async function createBackup(env: Env): Promise<BackupSummary> {
   const mediaKeys = [...new Set([
     ...database.tables.posts.map((row) => row.album_art_key),
     ...database.tables.albums.map((row) => row.cover_art_key),
+    ...database.tables.artists.map((row) => row.image_key),
   ].filter((key): key is string => typeof key === 'string' && key !== ''))];
   if (mediaKeys.some((key) => !MEDIA_KEY_PATTERN.test(key))) throw new HttpError(500, 'Database contains an invalid album-art key');
   database.media_keys = mediaKeys;

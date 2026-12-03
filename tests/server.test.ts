@@ -64,7 +64,11 @@ describe('validateCategory', () => {
 
 describe('album relationships', () => {
   it('validates artist names and generates album slugs', () => {
-    expect(validateArtist({ name: 'The Example Band' })).toBe('The Example Band');
+    expect(validateArtist({ name: 'The Example Band' })).toEqual({ name: 'The Example Band' });
+    expect(validateArtist({ name: 'The Example Band', image_key: '550e8400-e29b-41d4-a716-446655440000.webp' })).toEqual({
+      name: 'The Example Band',
+      image_key: '550e8400-e29b-41d4-a716-446655440000.webp',
+    });
     expect(validateAlbum({ title: 'Live & Loud', artist_id: 3, release_year: 2020 })).toMatchObject({
       slug: 'live-and-loud',
       artist_id: 3,
@@ -75,6 +79,7 @@ describe('album relationships', () => {
 
   it('rejects invalid artist references, years, and cover keys', () => {
     expect(() => validateAlbum({ title: 'Album', artist_id: 0, release_year: 1700, cover_art_key: 'cover.jpg' })).toThrow(HttpError);
+    expect(() => validateArtist({ name: 'Band', image_key: 'not-an-image-key' })).toThrow(HttpError);
   });
 
   it('accepts explicit artist and album references for a song', () => {

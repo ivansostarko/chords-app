@@ -486,24 +486,31 @@ export async function listTags(db: D1Database): Promise<{ tag: string; count: nu
 }
 
 export async function listArtists(db: D1Database, includeDrafts = false): Promise<
-  { id: number; artist: string; count: number; album_count: number }[]
+  { id: number; artist: string; image_key: string; count: number; album_count: number }[]
 > {
   const publishedFilter = includeDrafts ? '' : "AND p.status = 'published'";
   const having = includeDrafts ? '' : 'HAVING COUNT(p.id) > 0';
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.name AS artist, COUNT(DISTINCT p.id) AS count, COUNT(DISTINCT al.id) AS album_count FROM artists a
+      `SELECT a.id, a.name AS artist, a.image_key, COUNT(DISTINCT p.id) AS count, COUNT(DISTINCT al.id) AS album_count FROM artists a
        LEFT JOIN posts p ON p.artist_id = a.id ${publishedFilter}
        LEFT JOIN albums al ON al.artist_id = a.id
        GROUP BY a.id ${having} ORDER BY a.name COLLATE NOCASE`,
     )
-    .all<{ id: number; artist: string; count: number; album_count: number }>();
+    .all<{ id: number; artist: string; image_key: string; count: number; album_count: number }>();
   return results;
 }
 
-export async function createArtist(db: D1Database, name: string): Promise<{ id: number; name: string }> {
+export async function createArtist(
+  db: D1Database,
+  name: string,
+  imageKey: string,
+): Promise<{ id: number; name: string; image_key: string }> {
   try {
-    const row = await db.prepare('INSERT INTO artists (name) VALUES (?) RETURNING id, name').bind(name).first<{ id: number; name: string }>();
+    const row = await db
+      .prepare('INSERT INTO artists (name, image_key) VALUES (?, ?) RETURNING id, name, image_key')
+      .bind(name, imageKey)
+      .first<{ id: number; name: string; image_key: string }>();
     return row!;
   } catch (err) {
     if (isUniqueViolation(err)) throw new HttpError(409, 'Artist already exists', { name: 'Already used by another artist' });
@@ -511,14 +518,20 @@ export async function createArtist(db: D1Database, name: string): Promise<{ id: 
   }
 }
 
-export async function updateArtist(db: D1Database, id: number, name: string): Promise<{ id: number; name: string }> {
+export async function updateArtist(
+  db: D1Database,
+  id: number,
+  name: string,
+  imageKey: string | undefined,
+): Promise<{ id: number; name: string; image_key: string }> {
   const updatedAt = now();
   try {
     const [updated] = await db.batch([
-      db.prepare('UPDATE artists SET name = ?, updated_at = ? WHERE id = ? RETURNING id, name').bind(name, updatedAt, id),
+      db.prepare('UPDATE artists SET name = ?, image_key = COALESCE(?, image_key), updated_at = ? WHERE id = ? RETURNING id, name, image_key')
+        .bind(name, imageKey ?? null, updatedAt, id),
       db.prepare('UPDATE posts SET artist = ?, updated_at = ? WHERE artist_id = ?').bind(name, updatedAt, id),
     ]);
-    const row = updated?.results?.[0] as { id: number; name: string } | undefined;
+    const row = updated?.results?.[0] as { id: number; name: string; image_key: string } | undefined;
     if (!row) throw new HttpError(404, 'Artist not found');
     return row;
   } catch (err) {
@@ -760,6 +773,8 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
       .map((column) =>
         column === 'instrument'
           ? `COALESCE(json_extract(value, '$.instrument'), CASE WHEN lower(json_extract(value, '$.tuning')) LIKE '%ukulele%' THEN 'ukulele' ELSE 'guitar' END)`
+          : column === 'image_key'
+            ? `COALESCE(json_extract(value, '$.${column}'), '')`
           : `json_extract(value, '$.${column}')`,
       )
       .join(', ');
@@ -770,7 +785,7 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
     );
   };
   insertJson('categories', ['id', 'name', 'slug', 'description', 'color', 'sort_order', 'created_at', 'updated_at'], tables.categories);
-  insertJson('artists', ['id', 'name', 'created_at', 'updated_at'], tables.artists);
+  insertJson('artists', ['id', 'name', 'image_key', 'created_at', 'updated_at'], tables.artists);
   insertJson(
     'albums',
     ['id', 'artist_id', 'title', 'slug', 'description', 'release_year', 'cover_art_key', 'created_at', 'updated_at'],
