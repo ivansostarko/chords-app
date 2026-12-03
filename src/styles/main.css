@@ -2033,12 +2033,6 @@ body.is-admin .site-footer {
   gap: 14px;
   max-width: 640px;
 }
-.comment-form-layout.has-turnstile {
-  display: grid;
-  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
 .comment-form-fields {
   display: grid;
   gap: 14px;
@@ -2048,14 +2042,10 @@ body.is-admin .site-footer {
 }
 .comment-turnstile {
   justify-content: flex-start;
+  margin-top: 12px;
 }
 .comment-form .field {
   gap: 6px;
-}
-@media (max-width: 600px) {
-  .comment-form-layout.has-turnstile {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 .song-comments {
   list-style: none;
