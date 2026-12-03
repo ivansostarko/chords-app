@@ -13,6 +13,11 @@ function row(p: PostSummary, metric: 'updated' | 'views') {
     <span class="muted">${metric === 'views' ? `${p.views} views` : formatDate(p.updated_at)}</span></a></li>`;
 }
 
+function duration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 export function dashboardView(): View {
   return {
     async render(outlet) {
@@ -34,6 +39,10 @@ export function dashboardView(): View {
             <a class="stat" href="/admin/posts?status=draft"><span class="stat-n">${t.drafts}</span><span>Drafts</span></a>
             <a class="stat" href="/admin/artists"><span class="stat-n">${t.artists}</span><span>Artists</span></a>
             <div class="stat"><span class="stat-n">${t.views}</span><span>Total views</span></div>
+            <div class="stat"><span class="stat-n">${t.accounts}</span><span>Accounts</span></div>
+            <div class="stat"><span class="stat-n">${t.favorites}</span><span>Bookmarks</span></div>
+            <div class="stat"><span class="stat-n">${t.practice_sessions}</span><span>Practice sessions</span></div>
+            <div class="stat"><span class="stat-n">${duration(t.practice_seconds)}</span><span>Practice time</span></div>
           </div>
           <div class="admin-cols">
             <section class="panel"><h2>Recently edited</h2>
@@ -41,6 +50,16 @@ export function dashboardView(): View {
             </section>
             <section class="panel"><h2>Most viewed</h2>
               ${s.popular.length ? html`<ul class="mini-list">${s.popular.map((p) => row(p, 'views'))}</ul>` : html`<p class="muted">No published songs yet.</p>`}
+            </section>
+            <section class="panel"><h2>Most bookmarked</h2>
+              ${s.mostSaved.length ? html`<ul class="mini-list">${s.mostSaved.map(({ post, saves }) => html`
+                <li><a href="/admin/posts/${post.id}"><span class="grow"><strong>${post.title}</strong> <span class="muted">${post.artist}</span></span><span class="muted">${saves} saves</span></a></li>`)}
+              </ul>` : html`<p class="muted">No bookmarks yet.</p>`}
+            </section>
+            <section class="panel"><h2>Most practiced</h2>
+              ${s.mostPracticed.length ? html`<ul class="mini-list">${s.mostPracticed.map(({ post, sessions, seconds }) => html`
+                <li><a href="/admin/posts/${post.id}"><span class="grow"><strong>${post.title}</strong> <span class="muted">${post.artist}</span></span><span class="muted">${sessions} sessions · ${duration(seconds)}</span></a></li>`)}
+              </ul>` : html`<p class="muted">No practice sessions yet.</p>`}
             </section>
           </div>`,
       );

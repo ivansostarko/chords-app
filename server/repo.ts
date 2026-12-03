@@ -668,10 +668,271 @@ export async function stats(db: D1Database) {
          (SELECT COUNT(*) FROM posts WHERE status = 'published') AS published,
          (SELECT COUNT(*) FROM posts WHERE status = 'draft') AS drafts,
          (SELECT COUNT(DISTINCT artist) FROM posts WHERE artist != '') AS artists,
-         (SELECT COALESCE(SUM(views), 0) FROM posts) AS views`,
+         (SELECT COALESCE(SUM(views), 0) FROM posts) AS views,
+         (SELECT COUNT(*) FROM accounts) AS accounts,
+         (SELECT COUNT(*) FROM user_favorites) AS favorites,
+         (SELECT COUNT(*) FROM practice_sessions) AS practice_sessions,
+         (SELECT COALESCE(SUM(duration_seconds), 0) FROM practice_sessions) AS practice_seconds`,
     )
-    .first<{ posts: number; published: number; drafts: number; artists: number; views: number }>();
+    .first<{
+      posts: number;
+      published: number;
+      drafts: number;
+      artists: number;
+      views: number;
+      accounts: number;
+      favorites: number;
+      practice_sessions: number;
+      practice_seconds: number;
+    }>();
   return row!;
+}
+
+export async function adminEngagement(db: D1Database): Promise<{
+  mostSaved: { post: PostSummary; saves: number }[];
+  mostPracticed: { post: PostSummary; sessions: number; seconds: number }[];
+}> {
+  const [saved, practiced] = await Promise.all([
+    db.prepare(`SELECT ${SUMMARY_COLUMNS}, COUNT(*) AS saves ${POSTS_JOIN}
+      JOIN user_favorites f ON f.post_id = p.id WHERE p.status = 'published'
+      GROUP BY p.id ORDER BY saves DESC, p.title COLLATE NOCASE LIMIT 5`).all<Row>(),
+    db.prepare(`SELECT ${SUMMARY_COLUMNS}, COUNT(*) AS sessions, SUM(ps.duration_seconds) AS seconds ${POSTS_JOIN}
+      JOIN practice_sessions ps ON ps.post_id = p.id WHERE p.status = 'published'
+      GROUP BY p.id ORDER BY sessions DESC, seconds DESC LIMIT 5`).all<Row>(),
+  ]);
+  return {
+    mostSaved: saved.results.map((row) => ({ post: toSummary(row), saves: row.saves as number })),
+    mostPracticed: practiced.results.map((row) => ({
+      post: toSummary(row),
+      sessions: row.sessions as number,
+      seconds: row.seconds as number,
+    })),
+  };
+}
+
+export interface AccountData {
+  favorites: { id: number; slug: string; title: string; artist: string }[];
+  collections: {
+    id: number;
+    name: string;
+    songs: { id: number; slug: string; title: string; artist: string }[];
+  }[];
+  setlists: {
+    id: number;
+    name: string;
+    songs: { id: number; slug: string; title: string; artist: string; position: number; transpose: number; notes: string }[];
+  }[];
+  patterns: { id: number; name: string; pattern: string }[];
+  practice: {
+    sessions: number;
+    seconds: number;
+    recent: { title: string; slug: string; artist: string; bpm: number | null; duration_seconds: number; practiced_at: string }[];
+  };
+}
+
+export type AccountMutation =
+  | { action: 'favorite'; postId: number; active: boolean }
+  | { action: 'collection-create'; name: string }
+  | { action: 'collection-delete'; collectionId: number }
+  | { action: 'collection-song'; collectionId: number; postId: number; active: boolean }
+  | { action: 'setlist-create'; name: string }
+  | { action: 'setlist-delete'; setlistId: number }
+  | {
+      action: 'setlist-song';
+      setlistId: number;
+      postId: number;
+      operation: 'add' | 'remove' | 'transpose' | 'move';
+      transpose?: number;
+      direction?: -1 | 1;
+    }
+  | { action: 'pattern-create'; name: string; pattern: string }
+  | { action: 'pattern-delete'; patternId: number }
+  | { action: 'practice'; postId: number; durationSeconds: number; bpm: number | null };
+
+export async function accountByUsername(
+  db: D1Database,
+  username: string,
+): Promise<{ id: string; username: string; password_hash: string } | null> {
+  return db.prepare('SELECT id, username, password_hash FROM accounts WHERE username = ? COLLATE NOCASE')
+    .bind(username).first();
+}
+
+export async function accountById(db: D1Database, id: string): Promise<{ id: string; username: string } | null> {
+  return db.prepare('SELECT id, username FROM accounts WHERE id = ?').bind(id).first();
+}
+
+export async function accountByIdWithPassword(
+  db: D1Database,
+  id: string,
+): Promise<{ id: string; username: string; password_hash: string } | null> {
+  return db.prepare('SELECT id, username, password_hash FROM accounts WHERE id = ?').bind(id).first();
+}
+
+export async function createAccount(db: D1Database, username: string, passwordHash: string): Promise<{ id: string; username: string }> {
+  const id = crypto.randomUUID();
+  try {
+    const row = await db.prepare('INSERT INTO accounts (id, username, password_hash) VALUES (?, ?, ?) RETURNING id, username')
+      .bind(id, username, passwordHash).first<{ id: string; username: string }>();
+    if (!row) throw new Error('Could not create account');
+    return row;
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new HttpError(409, 'That username is already taken');
+    throw err;
+  }
+}
+
+export async function deleteAccount(db: D1Database, accountId: string): Promise<void> {
+  const result = await db.prepare('DELETE FROM accounts WHERE id = ?').bind(accountId).run();
+  if (!result.meta.changes) throw new HttpError(404, 'Account not found');
+}
+
+export async function getAccountData(db: D1Database, accountId: string): Promise<AccountData> {
+  const [favorites, collections, collectionSongs, setlists, setlistSongs, patterns, practice] = await Promise.all([
+    db.prepare(`SELECT p.id, p.slug, p.title, p.artist FROM user_favorites f JOIN posts p ON p.id = f.post_id
+      WHERE f.account_id = ? AND p.status = 'published' ORDER BY f.created_at DESC LIMIT 200`).bind(accountId).all(),
+    db.prepare('SELECT id, name FROM user_collections WHERE account_id = ? ORDER BY created_at DESC').bind(accountId).all(),
+    db.prepare(`SELECT c.id AS collection_id, p.id, p.slug, p.title, p.artist FROM user_collection_songs cs
+      JOIN user_collections c ON c.id = cs.collection_id JOIN posts p ON p.id = cs.post_id
+      WHERE c.account_id = ? AND p.status = 'published' ORDER BY cs.created_at DESC`).bind(accountId).all(),
+    db.prepare('SELECT id, name FROM user_setlists WHERE account_id = ? ORDER BY created_at DESC').bind(accountId).all(),
+    db.prepare(`SELECT s.id AS setlist_id, p.id, p.slug, p.title, p.artist, ss.position, ss.transpose, ss.notes
+      FROM user_setlist_songs ss JOIN user_setlists s ON s.id = ss.setlist_id JOIN posts p ON p.id = ss.post_id
+      WHERE s.account_id = ? AND p.status = 'published' ORDER BY s.id, ss.position, p.title COLLATE NOCASE`).bind(accountId).all(),
+    db.prepare('SELECT id, name, pattern FROM user_rhythm_patterns WHERE account_id = ? ORDER BY created_at DESC').bind(accountId).all(),
+    db.prepare(`SELECT COUNT(*) AS sessions, COALESCE(SUM(duration_seconds), 0) AS seconds FROM practice_sessions
+      WHERE account_id = ?`).bind(accountId).first<{ sessions: number; seconds: number }>(),
+  ]);
+  const recent = await db.prepare(`SELECT p.title, p.slug, p.artist, ps.bpm, ps.duration_seconds, ps.practiced_at
+    FROM practice_sessions ps JOIN posts p ON p.id = ps.post_id
+    WHERE ps.account_id = ? AND p.status = 'published' ORDER BY ps.practiced_at DESC LIMIT 8`).bind(accountId).all();
+  const collectionSongRows = collectionSongs.results as (AccountData['collections'][number]['songs'][number] & { collection_id: number })[];
+  const setlistSongRows = setlistSongs.results as (AccountData['setlists'][number]['songs'][number] & { setlist_id: number })[];
+  return {
+    favorites: favorites.results as AccountData['favorites'],
+    collections: (collections.results as { id: number; name: string }[]).map((collection) => ({
+      ...collection,
+      songs: collectionSongRows.filter((song) => song.collection_id === collection.id).map(({ collection_id: _id, ...song }) => song),
+    })),
+    setlists: (setlists.results as { id: number; name: string }[]).map((setlist) => ({
+      ...setlist,
+      songs: setlistSongRows.filter((song) => song.setlist_id === setlist.id).map(({ setlist_id: _id, ...song }) => song),
+    })),
+    patterns: patterns.results as AccountData['patterns'],
+    practice: {
+      sessions: practice?.sessions ?? 0,
+      seconds: practice?.seconds ?? 0,
+      recent: recent.results as AccountData['practice']['recent'],
+    },
+  };
+}
+
+export async function mutateAccountData(db: D1Database, accountId: string, input: AccountMutation): Promise<void> {
+  const owned = async (table: 'user_collections' | 'user_setlists' | 'user_rhythm_patterns', id: number) => {
+    const row = await db.prepare(`SELECT id FROM ${table} WHERE id = ? AND account_id = ?`).bind(id, accountId).first();
+    if (!row) throw new HttpError(404, 'Item not found');
+  };
+  if (input.action === 'favorite') {
+    if (input.active) {
+      await db.prepare(`INSERT OR IGNORE INTO user_favorites (account_id, post_id)
+        SELECT ?, id FROM posts WHERE id = ? AND status = 'published'`).bind(accountId, input.postId).run();
+      const post = await db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'published'").bind(input.postId).first();
+      if (!post) throw new HttpError(404, 'Song not found');
+    } else {
+      await db.prepare('DELETE FROM user_favorites WHERE account_id = ? AND post_id = ?').bind(accountId, input.postId).run();
+    }
+    return;
+  }
+  if (input.action === 'collection-create') {
+    try {
+      await db.prepare('INSERT INTO user_collections (account_id, name) VALUES (?, ?)').bind(accountId, input.name).run();
+    } catch (err) {
+      if (isUniqueViolation(err)) throw new HttpError(409, 'A collection with that name already exists');
+      throw err;
+    }
+    return;
+  }
+  if (input.action === 'collection-delete') {
+    const result = await db.prepare('DELETE FROM user_collections WHERE id = ? AND account_id = ?').bind(input.collectionId, accountId).run();
+    if (!result.meta.changes) throw new HttpError(404, 'Collection not found');
+    return;
+  }
+  if (input.action === 'collection-song') {
+    await owned('user_collections', input.collectionId);
+    if (input.active) {
+      const post = await db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'published'").bind(input.postId).first();
+      if (!post) throw new HttpError(404, 'Song not found');
+      await db.prepare('INSERT OR IGNORE INTO user_collection_songs (collection_id, post_id) VALUES (?, ?)')
+        .bind(input.collectionId, input.postId).run();
+    } else {
+      await db.prepare('DELETE FROM user_collection_songs WHERE collection_id = ? AND post_id = ?')
+        .bind(input.collectionId, input.postId).run();
+    }
+    return;
+  }
+  if (input.action === 'setlist-create') {
+    await db.prepare('INSERT INTO user_setlists (account_id, name) VALUES (?, ?)').bind(accountId, input.name).run();
+    return;
+  }
+  if (input.action === 'setlist-delete') {
+    const result = await db.prepare('DELETE FROM user_setlists WHERE id = ? AND account_id = ?').bind(input.setlistId, accountId).run();
+    if (!result.meta.changes) throw new HttpError(404, 'Setlist not found');
+    return;
+  }
+  if (input.action === 'setlist-song') {
+    await owned('user_setlists', input.setlistId);
+    if (input.operation === 'add') {
+      const post = await db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'published'").bind(input.postId).first();
+      if (!post) throw new HttpError(404, 'Song not found');
+      await db.prepare(`INSERT OR IGNORE INTO user_setlist_songs (setlist_id, post_id, position)
+        SELECT ?, ?, COALESCE(MAX(position), -1) + 1 FROM user_setlist_songs WHERE setlist_id = ?`)
+        .bind(input.setlistId, input.postId, input.setlistId).run();
+    } else if (input.operation === 'remove') {
+      await db.prepare('DELETE FROM user_setlist_songs WHERE setlist_id = ? AND post_id = ?')
+        .bind(input.setlistId, input.postId).run();
+    } else if (input.operation === 'transpose') {
+      const result = await db.prepare('UPDATE user_setlist_songs SET transpose = ? WHERE setlist_id = ? AND post_id = ?')
+        .bind(input.transpose ?? 0, input.setlistId, input.postId).run();
+      if (!result.meta.changes) throw new HttpError(404, 'Song not found in setlist');
+    } else {
+      const current = await db.prepare('SELECT position FROM user_setlist_songs WHERE setlist_id = ? AND post_id = ?')
+        .bind(input.setlistId, input.postId).first<{ position: number }>();
+      if (!current) throw new HttpError(404, 'Song not found in setlist');
+      const comparison = input.direction === -1 ? '<' : '>';
+      const order = input.direction === -1 ? 'DESC' : 'ASC';
+      const neighbor = await db.prepare(`SELECT post_id, position FROM user_setlist_songs
+        WHERE setlist_id = ? AND position ${comparison} ? ORDER BY position ${order} LIMIT 1`)
+        .bind(input.setlistId, current.position).first<{ post_id: number; position: number }>();
+      if (neighbor) {
+        await db.batch([
+          db.prepare('UPDATE user_setlist_songs SET position = ? WHERE setlist_id = ? AND post_id = ?')
+            .bind(neighbor.position, input.setlistId, input.postId),
+          db.prepare('UPDATE user_setlist_songs SET position = ? WHERE setlist_id = ? AND post_id = ?')
+            .bind(current.position, input.setlistId, neighbor.post_id),
+        ]);
+      }
+    }
+    return;
+  }
+  if (input.action === 'pattern-create') {
+    try {
+      await db.prepare('INSERT INTO user_rhythm_patterns (account_id, name, pattern) VALUES (?, ?, ?)')
+        .bind(accountId, input.name, input.pattern).run();
+    } catch (err) {
+      if (isUniqueViolation(err)) throw new HttpError(409, 'A rhythm pattern with that name already exists');
+      throw err;
+    }
+    return;
+  }
+  if (input.action === 'pattern-delete') {
+    const result = await db.prepare('DELETE FROM user_rhythm_patterns WHERE id = ? AND account_id = ?')
+      .bind(input.patternId, accountId).run();
+    if (!result.meta.changes) throw new HttpError(404, 'Rhythm pattern not found');
+    return;
+  }
+  const post = await db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'published'").bind(input.postId).first();
+  if (!post) throw new HttpError(404, 'Song not found');
+  await db.prepare('INSERT INTO practice_sessions (account_id, post_id, duration_seconds, bpm) VALUES (?, ?, ?, ?)')
+    .bind(accountId, input.postId, input.durationSeconds, input.bpm).run();
 }
 
 export async function getTrackingSettings(db: D1Database): Promise<TrackingSettings> {
@@ -718,12 +979,23 @@ export interface DatabaseBackup {
     post_revisions: Row[];
     song_ratings?: Row[];
     song_comments?: Row[];
+    accounts?: Row[];
+    user_favorites?: Row[];
+    user_collections?: Row[];
+    user_collection_songs?: Row[];
+    user_setlists?: Row[];
+    user_setlist_songs?: Row[];
+    practice_sessions?: Row[];
+    user_rhythm_patterns?: Row[];
   };
   media_keys: string[];
 }
 
 export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promise<DatabaseBackup> {
-  const [categories, artists, albums, posts, siteSettings, loginAttempts, revisions, ratings, comments] = await Promise.all([
+  const [
+    categories, artists, albums, posts, siteSettings, loginAttempts, revisions, ratings, comments, accounts,
+    favorites, collections, collectionSongs, setlists, setlistSongs, practiceSessions, rhythmPatterns,
+  ] = await Promise.all([
     db.prepare('SELECT * FROM categories ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM artists ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM albums ORDER BY id').all<Row>(),
@@ -733,6 +1005,14 @@ export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promi
     db.prepare('SELECT * FROM post_revisions ORDER BY id').all<Row>(),
     db.prepare('SELECT * FROM song_ratings ORDER BY post_id, voter_id').all<Row>(),
     db.prepare('SELECT * FROM song_comments ORDER BY id').all<Row>(),
+    db.prepare('SELECT * FROM accounts ORDER BY id').all<Row>(),
+    db.prepare('SELECT * FROM user_favorites ORDER BY account_id, post_id').all<Row>(),
+    db.prepare('SELECT * FROM user_collections ORDER BY id').all<Row>(),
+    db.prepare('SELECT * FROM user_collection_songs ORDER BY collection_id, post_id').all<Row>(),
+    db.prepare('SELECT * FROM user_setlists ORDER BY id').all<Row>(),
+    db.prepare('SELECT * FROM user_setlist_songs ORDER BY setlist_id, position').all<Row>(),
+    db.prepare('SELECT * FROM practice_sessions ORDER BY id').all<Row>(),
+    db.prepare('SELECT * FROM user_rhythm_patterns ORDER BY id').all<Row>(),
   ]);
   return {
     format: 'chords-app-database-backup',
@@ -748,6 +1028,14 @@ export async function exportDatabase(db: D1Database, mediaKeys: string[]): Promi
       post_revisions: revisions.results,
       song_ratings: ratings.results,
       song_comments: comments.results,
+      accounts: accounts.results,
+      user_favorites: favorites.results,
+      user_collections: collections.results,
+      user_collection_songs: collectionSongs.results,
+      user_setlists: setlists.results,
+      user_setlist_songs: setlistSongs.results,
+      practice_sessions: practiceSessions.results,
+      user_rhythm_patterns: rhythmPatterns.results,
     },
     media_keys: mediaKeys,
   };
@@ -758,6 +1046,14 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
   const statements: D1PreparedStatement[] = [
     db.prepare('DELETE FROM song_comments'),
     db.prepare('DELETE FROM song_ratings'),
+    db.prepare('DELETE FROM practice_sessions'),
+    db.prepare('DELETE FROM user_setlist_songs'),
+    db.prepare('DELETE FROM user_setlists'),
+    db.prepare('DELETE FROM user_collection_songs'),
+    db.prepare('DELETE FROM user_collections'),
+    db.prepare('DELETE FROM user_favorites'),
+    db.prepare('DELETE FROM user_rhythm_patterns'),
+    db.prepare('DELETE FROM accounts'),
     db.prepare('DELETE FROM feedback_rate_limits'),
     db.prepare('DELETE FROM post_revisions'),
     db.prepare('DELETE FROM posts'),
@@ -805,5 +1101,13 @@ export async function restoreDatabase(db: D1Database, backup: DatabaseBackup): P
   insertJson('post_revisions', ['id', 'post_id', 'snapshot', 'created_at'], tables.post_revisions);
   insertJson('song_ratings', ['post_id', 'voter_id', 'rating', 'created_at', 'updated_at'], tables.song_ratings ?? []);
   insertJson('song_comments', ['id', 'post_id', 'nickname', 'content', 'created_at'], tables.song_comments ?? []);
+  insertJson('accounts', ['id', 'username', 'password_hash', 'created_at'], tables.accounts ?? []);
+  insertJson('user_favorites', ['account_id', 'post_id', 'created_at'], tables.user_favorites ?? []);
+  insertJson('user_collections', ['id', 'account_id', 'name', 'created_at'], tables.user_collections ?? []);
+  insertJson('user_collection_songs', ['collection_id', 'post_id', 'created_at'], tables.user_collection_songs ?? []);
+  insertJson('user_setlists', ['id', 'account_id', 'name', 'created_at'], tables.user_setlists ?? []);
+  insertJson('user_setlist_songs', ['setlist_id', 'post_id', 'position', 'transpose', 'notes'], tables.user_setlist_songs ?? []);
+  insertJson('practice_sessions', ['id', 'account_id', 'post_id', 'duration_seconds', 'bpm', 'practiced_at'], tables.practice_sessions ?? []);
+  insertJson('user_rhythm_patterns', ['id', 'account_id', 'name', 'pattern', 'created_at'], tables.user_rhythm_patterns ?? []);
   await db.batch(statements);
 }

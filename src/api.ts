@@ -71,9 +71,41 @@ export interface AdminPostListParams {
 }
 
 export interface AdminStats {
-  totals: { posts: number; published: number; drafts: number; artists: number; views: number };
+  totals: {
+    posts: number;
+    published: number;
+    drafts: number;
+    artists: number;
+    views: number;
+    accounts: number;
+    favorites: number;
+    practice_sessions: number;
+    practice_seconds: number;
+  };
   recent: PostSummary[];
   popular: PostSummary[];
+  mostSaved: { post: PostSummary; saves: number }[];
+  mostPracticed: { post: PostSummary; sessions: number; seconds: number }[];
+}
+
+export interface AccountData {
+  favorites: { id: number; slug: string; title: string; artist: string }[];
+  collections: {
+    id: number;
+    name: string;
+    songs: { id: number; slug: string; title: string; artist: string }[];
+  }[];
+  setlists: {
+    id: number;
+    name: string;
+    songs: { id: number; slug: string; title: string; artist: string; position: number; transpose: number; notes: string }[];
+  }[];
+  patterns: { id: number; name: string; pattern: string }[];
+  practice: {
+    sessions: number;
+    seconds: number;
+    recent: { title: string; slug: string; artist: string; bpm: number | null; duration_seconds: number; practiced_at: string }[];
+  };
 }
 
 export const api = {
@@ -115,6 +147,18 @@ export const api = {
         turnstile_token: turnstileToken,
       }),
     logout: () => request<{ ok: boolean }>('POST', '/api/auth/logout', {}),
+  },
+
+  account: {
+    me: () => request<{ username: string }>('GET', '/api/account/auth'),
+    login: (username: string, password: string) =>
+      request<{ username: string }>('POST', '/api/account/auth', { action: 'login', username, password }),
+    register: (username: string, password: string) =>
+      request<{ username: string }>('POST', '/api/account/auth', { action: 'register', username, password }),
+    logout: () => request<{ ok: boolean }>('DELETE', '/api/account/auth'),
+    delete: (password: string) => request<{ ok: boolean }>('DELETE', '/api/account/auth', { action: 'delete', password }),
+    data: () => request<AccountData>('GET', '/api/account/data'),
+    mutate: (input: Record<string, unknown>) => request<{ ok: boolean }>('POST', '/api/account/data', input),
   },
 
   admin: {

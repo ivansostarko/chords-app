@@ -1,8 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { timingSafeEqual, verifyPasswordHash } from '../server/password';
+import { hashPassword, timingSafeEqual, verifyPasswordHash } from '../server/password';
 
 describe('Argon2id password hashes', () => {
+  it('creates Argon2id hashes for personal accounts', async () => {
+    const hash = await hashPassword('a suitably long account password');
+    expect(hash).toMatch(/^argon2id:19456:2:1:[A-Za-z0-9_-]{22}:[A-Za-z0-9_-]{43}$/);
+    await expect(verifyPasswordHash('a suitably long account password', hash)).resolves.toBe(true);
+  });
+
   it('generates hashes accepted by the verifier and rejects incorrect passwords', async () => {
     const password = 'correct horse battery staple';
     const hash = execFileSync(process.execPath, ['scripts/hash-password.mjs', password], { encoding: 'utf8' }).trim();

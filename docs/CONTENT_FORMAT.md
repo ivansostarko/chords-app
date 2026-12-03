@@ -36,6 +36,19 @@ Short forms `{sov}` `{eov}` `{soc}` `{eoc}` `{sob}` `{eob}` also work. Choruses 
 [N.C.]Stop!                   no chord
 ```
 
+### Metronome sync markers
+
+Add a standalone `{sync: N}` line immediately before a ChordPro passage to mark the measure where it begins:
+
+```text
+{sync: 1}
+[G]First bar of the song
+{sync: 5}
+[C]A later passage begins at bar five
+```
+
+When the song's practice metronome reaches the marked measure, that passage is highlighted. Markers count measures from the start of the metronome, after any count-in, using the selected 3/4 or 4/4 meter. They do not change the printed or parsed lyrics.
+
 ### Supported chord names
 
 Anything like `C`, `Cm`, `C7`, `Cmaj7`, `Cm7b5`, `Csus4`, `Cadd9`, `C6/9`, `Cdim7`, `C+`, slash chords `D/F#`. Sharps and flats both work (`F#`, `Gb`). Transposition keeps the suffix and bass note.
@@ -130,7 +143,7 @@ In the admin song editor, expand **Visual alphaTex tablature editor** to enter f
 | Instrument | Choose Guitar or Ukulele. Standard chord diagrams use the matching instrument database. |
 | Tuning | Free text; presets are filtered by instrument. Standard guitar and ukulele voicings use chords-db. Other recognized six-string tunings generate chord shapes from the tuning notes. Existing songs whose tuning mentions Ukulele retain the ukulele instrument when migrated. |
 | Tags | Comma separated; normalised to lowercase slugs (`Folk Rock` → `folk-rock`). |
-| Notes | Plain text — strumming patterns, tips. Line breaks are preserved. |
+| Notes | Plain text — strumming patterns, tips. Line breaks are preserved. Saved account rhythm patterns use `D` (down), `U` (up), `x` (muted), and `-` (rest). |
 | Video | YouTube or Vimeo URL, embedded privacy-friendly (`youtube-nocookie.com`, Vimeo `dnt=1`). |
 | Featured | Shows the song on the home page. |
 | Status | Drafts are only visible in the admin. |

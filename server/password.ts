@@ -39,3 +39,22 @@ export async function verifyPasswordHash(password: string, stored: string): Prom
   });
   return timingSafeEqual(actual, expected);
 }
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
+  const hash = await argon2id({
+    password,
+    salt,
+    parallelism: PARALLELISM,
+    iterations: ITERATIONS,
+    memorySize: MEMORY_SIZE,
+    hashLength: HASH_LENGTH,
+    outputType: 'binary',
+  });
+  const toB64url = (value: Uint8Array) => {
+    let binary = '';
+    for (const byte of value) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  return `argon2id:${MEMORY_SIZE}:${ITERATIONS}:${PARALLELISM}:${toB64url(salt)}:${toB64url(hash)}`;
+}

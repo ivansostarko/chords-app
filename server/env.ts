@@ -22,6 +22,7 @@ export interface Env {
 /** Data placed on `context.data` by middleware. */
 export interface RequestData extends Record<string, unknown> {
   user?: { username: string };
+  account?: { id: string };
 }
 
 export type Handler = PagesFunction<Env, string, RequestData>;

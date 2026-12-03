@@ -1,4 +1,5 @@
 import { COOKIE_NAME, assertSameOrigin, getCookie, verifySessionToken } from '../../server/auth';
+import { ACCOUNT_COOKIE, verifyAccountToken } from '../../server/account-auth';
 import type { Handler } from '../../server/env';
 import { HttpError, errorResponse } from '../../server/http';
 
@@ -11,6 +12,8 @@ export const onRequest: Handler = async (ctx) => {
     assertSameOrigin(ctx.request);
     const user = await verifySessionToken(ctx.env, getCookie(ctx.request, COOKIE_NAME));
     if (user) ctx.data.user = user;
+    const account = await verifyAccountToken(ctx.env, getCookie(ctx.request, ACCOUNT_COOKIE));
+    if (account) ctx.data.account = account;
     if (new URL(ctx.request.url).pathname.startsWith('/api/admin/') && !user) {
       throw new HttpError(401, 'Not authenticated');
     }

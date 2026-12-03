@@ -42,6 +42,7 @@ export function renderChrome(site: SiteInfo): void {
           </div>
           <a href="/artists" data-nav="/artists">Artists</a>
           <a href="/albums" data-nav="/albums">Albums</a>
+          <a href="/account" data-nav="/account">My music</a>
         </nav>
         <form class="header-search" role="search" action="/songs">
           <label class="sr-only" for="q">Search songs</label>

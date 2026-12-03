@@ -20,4 +20,10 @@ describe('renderSheet', () => {
     const r = renderSheet('G       C\nHello world', 'chords_over_words', 0, '');
     expect(r.chords).toEqual(['G', 'C']);
   });
+  it('renders ChordPro sync markers as metronome-highlightable sections', () => {
+    const r = renderSheet('{sync: 1}\n[G]First bar\n{sync: 3}\n[D]Third bar', 'chordpro', 0, '');
+    expect(r.html).toContain('class="sync-cue" data-sync-beat="1"');
+    expect(r.html).toContain('class="sync-cue" data-sync-beat="3"');
+    expect(r.chords).toEqual(['G', 'D']);
+  });
 });

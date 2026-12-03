@@ -32,7 +32,10 @@ function parseBackup(value: unknown): DatabaseBackup {
       throw new HttpError(422, `Backup table "${name}" is invalid`);
     }
   }
-  for (const name of ['song_ratings', 'song_comments'] as const) {
+  for (const name of [
+    'song_ratings', 'song_comments', 'accounts', 'user_favorites', 'user_collections', 'user_collection_songs',
+    'user_setlists', 'user_setlist_songs', 'practice_sessions', 'user_rhythm_patterns',
+  ] as const) {
     if (
       value.tables[name] !== undefined &&
       (!Array.isArray(value.tables[name]) || value.tables[name].some((row) => !isRecord(row)))

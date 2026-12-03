@@ -26,6 +26,9 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🎸 Choose Guitar or Ukulele for each song; chord diagrams use that instrument's voicings
 - 🎼 Song cards label Guitar tab or Ukulele tab; filter the song list by instrument
 - 🎵 **Notation + tablature with playback, speed and volume controls** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
+- ⏱️ **Practice panel** with metronome, optional count-in, editable BPM, built-in strumming patterns and measure-synced ChordPro cues
+- 🎤 **Performance mode** keeps song controls available, hides distractions, and requests a screen wake lock where supported
+- 👤 Optional personal accounts for bookmarks, named collections, ordered setlists with per-song transposition, saved strumming patterns and practice history
 - ⭐ Anonymous star ratings and nickname-based comments on each song; comment submissions are protected by Turnstile
 - 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
 - ⌨️ Keyboard shortcuts: `[` `]` transpose · `-` `=` size · `s` scroll · `d` diagrams · `c` columns · `/` search
@@ -46,6 +49,9 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 📥 Import `.cho`/ChordPro text and Guitar Pro 3–7 files · restore earlier song revisions
 - 💬 Edit or delete comments for each song in the admin editor
 - 📊 Optional GA4 and Microsoft Clarity IDs under Settings, with consent-gated loading
+- 📈 Engagement analytics for accounts, bookmarks and logged practice sessions
+
+Personal accounts are optional and separate from the administrator login. They use a username and password (Argon2id hashes); there is currently no email-based password recovery. A signed HttpOnly cookie keeps the account session, and each user’s bookmarks, collections, setlists, patterns and practice history are private to that account.
 
 ## Why these libraries?
 

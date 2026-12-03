@@ -102,7 +102,7 @@ export function assertSameOrigin(request: Request): void {
   if (origin && origin !== new URL(request.url).origin) throw new HttpError(403, 'Cross-origin request rejected');
 }
 
-// ── Login rate limiting (D1 backed) ───────────────────────────────────────────
+// ── Authentication rate limiting (D1 backed) ──────────────────────────────────
 const WINDOW_SECONDS = 15 * 60;
 const MAX_FAILURES = 5;
 

@@ -1,9 +1,11 @@
 import type { Post, SongComment, SongRatingSummary } from '../../shared/types';
-import { api, ApiError } from '../api';
+import { api, ApiError, type AccountData } from '../api';
 import { renderDiagrams } from '../render/diagrams';
 import { mountSheet, type MountedSheet } from '../render/mount';
 import { transposeKey } from '../render/transpose';
-import type { View } from '../router';
+import { Metronome, type MetronomeBeat } from '../practice/metronome';
+import { parseRhythmPattern, RHYTHM_PATTERNS } from '../practice/rhythm';
+import { navigate, type View } from '../router';
 import { site } from '../state';
 import { DIFFICULTY_LABEL, setTitle } from '../ui/components';
 import { $, $$, formatDate, html, setHTML, store } from '../ui/dom';
@@ -57,6 +59,9 @@ export function songView(): View {
   let closeChordTooltip = () => {};
   let feedbackActive = true;
   let commentTurnstileWidgetId = '';
+  let metronome: Metronome | null = null;
+  let wakeLock: WakeLockSentinel | null = null;
+  let finishPractice: (() => void) | null = null;
   const cleanups: (() => void)[] = [];
 
   const stopScroll = () => {
@@ -72,6 +77,14 @@ export function songView(): View {
       commentTurnstileWidgetId = '';
       sheet?.destroy();
       stopScroll();
+      finishPractice?.();
+      metronome?.stop();
+      metronome = null;
+      if (wakeLock) {
+        void wakeLock.release().catch((error: unknown) => console.error('Could not release screen wake lock', error));
+      }
+      wakeLock = null;
+      document.body.classList.remove('song-performance-mode');
       closeChordTooltip();
       cleanups.forEach((c) => c());
     },
@@ -79,6 +92,7 @@ export function songView(): View {
     async render(outlet, ctx) {
       feedbackActive = true;
       const slug = ctx.params.slug!;
+      const requestedSetlistId = Number(ctx.query.get('setlist') ?? 0);
       let post = readPreloaded(slug);
       if (!post) {
         outlet.innerHTML = '<div class="container page"><div class="song-skeleton"></div></div>';
@@ -120,6 +134,9 @@ export function songView(): View {
       const prefs: Prefs = { ...DEFAULT_PREFS, ...store.get<Partial<Prefs>>('songPrefs', {}) };
       let semitones = store.get<number>(`transpose:${p.slug}`, 0);
       const isAdmin = store.get<boolean>('isAdmin', false);
+      let accountData: AccountData | null = null;
+      let accountChecked = false;
+      let isFavorite = false;
       const video = p.video_url ? embedUrl(p.video_url) : null;
 
       setHTML(
@@ -171,12 +188,48 @@ export function songView(): View {
                   <input type="range" min="5" max="120" step="5" value="${prefs.scrollSpeed}" data-act="speed" aria-label="Scroll speed" class="speed" />
                 </div>
                 <div class="tool-group tool-group--end">
+                  <button class="icon-btn" data-act="favorite" aria-pressed="false" title="Save song to bookmarks" aria-label="Bookmark song">${icon('star', 16)}<span class="tool-text">Save</span></button>
+                  <button class="icon-btn" data-act="practice" aria-expanded="false" aria-controls="practice-panel" title="Open practice tools">${icon('music', 16)}<span class="tool-text">Practice</span></button>
+                  <button class="icon-btn" data-act="performance" aria-pressed="false" title="Enter performance mode">${icon('play', 16)}<span class="tool-text">Perform</span></button>
                   <button class="icon-btn" data-act="print" title="Export PDF or print" aria-label="Export PDF">${icon('print', 16)}<span class="tool-text">PDF</span></button>
                   <button class="icon-btn" data-act="share" title="Share / copy link" aria-label="Share">${icon('share', 16)}</button>
                   ${isAdmin ? html`<a class="icon-btn" href="/admin/posts/${p.id}" title="Edit" aria-label="Edit">${icon('edit', 16)}</a>` : ''}
                 </div>
+                <nav class="setlist-nav" data-setlist-nav aria-label="Setlist performance" hidden>
+                  <a class="btn btn-ghost btn-sm" data-setlist-prev>← Previous</a>
+                  <span class="muted small" data-setlist-position></span>
+                  <a class="btn btn-primary btn-sm" data-setlist-next>Next →</a>
+                </nav>
               </div>
             </div>
+
+            <section class="practice-panel container" id="practice-panel" aria-label="Practice tools" hidden>
+              <div class="practice-controls">
+                <label class="field"><span>Tempo (BPM)</span><input data-practice-bpm type="number" min="20" max="400" value="${p.tempo ?? 90}" /></label>
+                <label class="field"><span>Meter</span><select data-meter><option value="4" selected>4/4</option><option value="3">3/4</option></select></label>
+                <label class="field"><span>Count-in</span><select data-count-in><option value="1">1 bar</option><option value="2">2 bars</option><option value="0">Off</option></select></label>
+                <label class="field"><span>Strumming pattern</span><select data-rhythm>
+                  ${RHYTHM_PATTERNS.map((pattern, index) => html`<option value="${pattern.strokes.join(' ')}" ${index === 0 ? 'selected' : ''}>${pattern.name}: ${pattern.strokes.join(' ')}</option>`)}
+                </select></label>
+                <button class="btn btn-primary" type="button" data-act="metronome-start">${icon('play', 16)} Start</button>
+                <button class="btn btn-ghost" type="button" data-act="metronome-stop" disabled>${icon('stop', 16)} Stop</button>
+              </div>
+              <div class="practice-readout" aria-live="polite">
+                <strong data-practice-beat>Ready</strong>
+                <span class="practice-stroke" data-practice-stroke aria-label="Current strum">—</span>
+                <span class="muted" data-practice-status>Use D down, U up, x muted, and – rest.</span>
+              </div>
+              <form class="setlist-add" data-setlist-form>
+                <label class="field"><span>Add this song to a setlist</span><select data-setlist-select required><option value="">Loading setlists…</option></select></label>
+                <button class="btn btn-ghost" type="submit">Add song</button>
+                <a class="muted small" href="/account">Manage setlists</a>
+              </form>
+              <form class="setlist-add" data-collection-form>
+                <label class="field"><span>Add this song to a collection</span><select data-collection-select required><option value="">Loading collections…</option></select></label>
+                <button class="btn btn-ghost" type="submit">Add song</button>
+                <a class="muted small" href="/account">Manage collections</a>
+              </form>
+            </section>
 
             <div class="container song-body">
               <section class="diagrams" id="diagrams" aria-label="Chord diagrams" ${prefs.diagrams ? '' : 'hidden'}></section>
@@ -545,7 +598,185 @@ export function songView(): View {
         toast('Link copied to clipboard', 'ok');
       };
 
-      outlet.querySelector('.song-toolbar')!.addEventListener('click', (e) => {
+      const renderSetlistOptions = () => {
+        const select = $('[data-setlist-select]', outlet) as HTMLSelectElement;
+        const current = select.value;
+        select.replaceChildren(new Option(accountData?.setlists.length ? 'Choose a setlist' : 'Create a setlist in your account', ''));
+        for (const setlist of accountData?.setlists ?? []) select.add(new Option(setlist.name, String(setlist.id)));
+        if ([...select.options].some((option) => option.value === current)) select.value = current;
+        select.disabled = !accountData?.setlists.length;
+      };
+      const renderCollectionOptions = () => {
+        const select = $('[data-collection-select]', outlet) as HTMLSelectElement;
+        const current = select.value;
+        select.replaceChildren(new Option(accountData?.collections.length ? 'Choose a collection' : 'Create a collection in your account', ''));
+        for (const collection of accountData?.collections ?? []) select.add(new Option(collection.name, String(collection.id)));
+        if ([...select.options].some((option) => option.value === current)) select.value = current;
+        select.disabled = !accountData?.collections.length;
+      };
+      const loadAccountData = async (): Promise<AccountData | null> => {
+        try {
+          await api.account.me();
+          accountData = await api.account.data();
+          accountChecked = true;
+          isFavorite = accountData.favorites.some((favorite) => favorite.id === p.id);
+          const button = $('[data-act="favorite"]', outlet)!;
+          button.classList.toggle('is-on', isFavorite);
+          button.setAttribute('aria-pressed', String(isFavorite));
+          button.setAttribute('aria-label', isFavorite ? 'Remove bookmark' : 'Bookmark song');
+          button.title = isFavorite ? 'Remove from bookmarks' : 'Save song to bookmarks';
+          if (requestedSetlistId) {
+            const setlist = accountData.setlists.find((item) => item.id === requestedSetlistId);
+            const index = setlist?.songs.findIndex((song) => song.id === p.id) ?? -1;
+            if (setlist && index >= 0) {
+              const entry = setlist.songs[index]!;
+              if (semitones !== entry.transpose) {
+                semitones = entry.transpose;
+                paint();
+              }
+              const nav = $('[data-setlist-nav]', outlet)!;
+              nav.hidden = false;
+              $('[data-setlist-position]', nav)!.textContent = `${index + 1} of ${setlist.songs.length}`;
+              const previous = $('[data-setlist-prev]', nav) as HTMLAnchorElement;
+              const next = $('[data-setlist-next]', nav) as HTMLAnchorElement;
+              if (index > 0) previous.href = `/song/${setlist.songs[index - 1]!.slug}?setlist=${setlist.id}`;
+              else previous.hidden = true;
+              if (index < setlist.songs.length - 1) next.href = `/song/${setlist.songs[index + 1]!.slug}?setlist=${setlist.id}`;
+              else {
+                next.hidden = true;
+                const position = $('[data-setlist-position]', nav)!;
+                position.textContent += ' · Setlist complete';
+              }
+            }
+          }
+          renderSetlistOptions();
+          renderCollectionOptions();
+          const rhythm = $('[data-rhythm]', outlet) as HTMLSelectElement;
+          for (const pattern of accountData.patterns) {
+            if (![...rhythm.options].some((option) => option.value === pattern.pattern)) {
+              rhythm.add(new Option(`Saved · ${pattern.name}: ${pattern.pattern}`, pattern.pattern));
+            }
+          }
+          return accountData;
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) {
+            accountChecked = true;
+            accountData = null;
+            renderSetlistOptions();
+            renderCollectionOptions();
+            return null;
+          }
+          accountChecked = false;
+          throw error;
+        }
+      };
+      const ensureAccountData = async (): Promise<AccountData | null> => {
+        if (accountChecked) return accountData;
+        return loadAccountData();
+      };
+      void loadAccountData().catch((error: unknown) => {
+        $('[data-practice-status]', outlet)!.textContent =
+          error instanceof Error ? `Account tools unavailable: ${error.message}` : 'Account tools unavailable.';
+      });
+
+      const startPractice = async () => {
+        const bpmInput = $('[data-practice-bpm]', outlet) as HTMLInputElement;
+        const bpm = Number(bpmInput.value);
+        if (!Number.isInteger(bpm) || bpm < 20 || bpm > 400) {
+          bpmInput.setCustomValidity('Enter a tempo from 20 to 400 BPM.');
+          bpmInput.reportValidity();
+          return;
+        }
+        bpmInput.setCustomValidity('');
+        let strokes: string[];
+        try {
+          strokes = parseRhythmPattern(($('[data-rhythm]', outlet) as HTMLSelectElement).value);
+        } catch (error) {
+          $('[data-practice-status]', outlet)!.textContent = error instanceof Error ? error.message : 'Invalid rhythm pattern.';
+          return;
+        }
+        const countInBars = Number(($('[data-count-in]', outlet) as HTMLSelectElement).value);
+        const beatsPerBar = Number(($('[data-meter]', outlet) as HTMLSelectElement).value);
+        const startButton = $('[data-act="metronome-start"]', outlet) as HTMLButtonElement;
+        const stopButton = $('[data-act="metronome-stop"]', outlet) as HTMLButtonElement;
+        startButton.disabled = true;
+        try {
+          metronome = new Metronome((beat: MetronomeBeat) => {
+            $('[data-practice-beat]', outlet)!.textContent = beat.countIn ? `Count-in · beat ${beat.beat}` : `Bar ${beat.bar} · beat ${beat.beat}`;
+            const symbols: Record<string, string> = { D: '↓', U: '↑', x: '×', '-': '–' };
+            const stroke = $('[data-practice-stroke]', outlet)!;
+            stroke.textContent = beat.countIn ? '•' : symbols[beat.stroke] ?? '–';
+            stroke.setAttribute('aria-label', beat.countIn ? 'Count-in beat' : `Strum ${beat.stroke}`);
+            if (!beat.countIn && beat.beat === 1) {
+              const cues = $$('.sync-cue[data-sync-beat]', sheetEl);
+              const activeBar = Math.max(0, ...cues.map((cue) => Number(cue.dataset.syncBeat)).filter((bar) => bar <= beat.bar));
+              cues.forEach((cue) => cue.classList.toggle('is-sync-current', activeBar > 0 && Number(cue.dataset.syncBeat) === activeBar));
+            }
+          });
+          await metronome.start(bpm, countInBars, strokes, beatsPerBar);
+          $('[data-practice-status]', outlet)!.textContent = `Metronome running at ${bpm} BPM.`;
+          stopButton.disabled = false;
+        } catch (error) {
+          metronome?.stop();
+          metronome = null;
+          $('[data-practice-status]', outlet)!.textContent = error instanceof Error ? error.message : 'Could not start metronome.';
+          startButton.disabled = false;
+          return;
+        }
+        const activeMetronome = metronome;
+        let stopped = false;
+        const stopPractice = () => {
+          if (!activeMetronome || stopped) return;
+          stopped = true;
+          const seconds = activeMetronome.elapsedSeconds;
+          activeMetronome.stop();
+          if (metronome === activeMetronome) metronome = null;
+          if (finishPractice === stopPractice) finishPractice = null;
+          startButton.disabled = false;
+          stopButton.disabled = true;
+          stopButton.onclick = null;
+          $('[data-practice-beat]', outlet)!.textContent = 'Ready';
+          $('[data-practice-stroke]', outlet)!.textContent = '–';
+          $('[data-practice-status]', outlet)!.textContent = 'Practice stopped.';
+          if (seconds > 0) {
+            void api.account.me()
+              .then(() => api.account.mutate({ action: 'practice', postId: p.id, durationSeconds: seconds, bpm }))
+              .then(() => {
+                if (accountData) accountData.practice.sessions++;
+              })
+              .catch((error: unknown) => {
+                if (!(error instanceof ApiError && error.status === 401)) {
+                  toast(error instanceof Error ? `Practice was not saved: ${error.message}` : 'Practice was not saved.', 'error');
+                }
+              });
+          }
+        };
+        finishPractice = stopPractice;
+      };
+      const togglePerformance = async () => {
+        const active = !document.body.classList.contains('song-performance-mode');
+        document.body.classList.toggle('song-performance-mode', active);
+        const button = $('[data-act="performance"]', outlet)!;
+        button.setAttribute('aria-pressed', String(active));
+        button.title = active ? 'Exit performance mode (Esc)' : 'Enter performance mode';
+        if (active && 'wakeLock' in navigator) {
+          try {
+            wakeLock = await navigator.wakeLock.request('screen');
+          } catch {
+            $('[data-practice-status]', outlet)!.textContent = 'Performance mode on. Screen wake lock was unavailable.';
+          }
+        } else if (wakeLock) {
+          try {
+            await wakeLock.release();
+          } catch (error) {
+            toast(error instanceof Error ? `Could not release screen wake lock: ${error.message}` : 'Could not release screen wake lock.', 'error');
+          } finally {
+            wakeLock = null;
+          }
+        }
+      };
+
+      const onSongAction = (e: Event) => {
         const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
         if (act === 'up') transpose(1);
         else if (act === 'down') transpose(-1);
@@ -555,9 +786,81 @@ export function songView(): View {
         else if (act === 'diagrams') toggleDiagrams();
         else if (act === 'columns') toggleColumns();
         else if (act === 'scroll') toggleScroll();
+        else if (act === 'favorite') {
+          void ensureAccountData().then(async (data) => {
+            if (!data) {
+              toast('Sign in to save songs and build collections.', 'info');
+              navigate('/account');
+              return;
+            }
+            await api.account.mutate({ action: 'favorite', postId: p.id, active: !isFavorite });
+            isFavorite = !isFavorite;
+            data.favorites = isFavorite
+              ? [{ id: p.id, slug: p.slug, title: p.title, artist: p.artist }, ...data.favorites]
+              : data.favorites.filter((favorite) => favorite.id !== p.id);
+            const button = $('[data-act="favorite"]', outlet)!;
+            button.classList.toggle('is-on', isFavorite);
+            button.setAttribute('aria-pressed', String(isFavorite));
+            button.setAttribute('aria-label', isFavorite ? 'Remove bookmark' : 'Bookmark song');
+            button.title = isFavorite ? 'Remove from bookmarks' : 'Save song to bookmarks';
+            toast(isFavorite ? 'Song bookmarked.' : 'Bookmark removed.', 'ok');
+          }).catch((error: unknown) => toast(error instanceof Error ? error.message : 'Could not update bookmark.', 'error'));
+        } else if (act === 'practice') {
+          const panel = $('[data-setlist-form]', outlet)!.closest<HTMLElement>('.practice-panel')!;
+          panel.hidden = !panel.hidden;
+          $('[data-act="practice"]', outlet)!.setAttribute('aria-expanded', String(!panel.hidden));
+        } else if (act === 'performance') {
+          void togglePerformance();
+        } else if (act === 'metronome-start') {
+          void startPractice();
+        } else if (act === 'metronome-stop') {
+          finishPractice?.();
+        }
         else if (act === 'print') window.print();
         else if (act === 'share') void share();
-      });
+      };
+      outlet.addEventListener('click', onSongAction);
+      const setlistForm = $('[data-setlist-form]', outlet) as HTMLFormElement;
+      const onSetlistSubmit = (event: SubmitEvent) => {
+        event.preventDefault();
+        void ensureAccountData().then(async (data) => {
+          if (!data) {
+            navigate('/account');
+            return;
+          }
+          const setlistId = Number(($('[data-setlist-select]', setlistForm) as HTMLSelectElement).value);
+          if (!setlistId) {
+            toast('Choose a setlist first.', 'info');
+            return;
+          }
+          await api.account.mutate({ action: 'setlist-song', setlistId, postId: p.id, operation: 'add' });
+          toast('Added to setlist.', 'ok');
+        }).catch((error: unknown) => toast(error instanceof Error ? error.message : 'Could not add song.', 'error'));
+      };
+      setlistForm.addEventListener('submit', onSetlistSubmit);
+      const collectionForm = $('[data-collection-form]', outlet) as HTMLFormElement;
+      const onCollectionSubmit = (event: SubmitEvent) => {
+        event.preventDefault();
+        void ensureAccountData().then(async (data) => {
+          if (!data) {
+            navigate('/account');
+            return;
+          }
+          const collectionId = Number(($('[data-collection-select]', collectionForm) as HTMLSelectElement).value);
+          if (!collectionId) {
+            toast('Choose a collection first.', 'info');
+            return;
+          }
+          await api.account.mutate({ action: 'collection-song', collectionId, postId: p.id, active: true });
+          toast('Added to collection.', 'ok');
+        }).catch((error: unknown) => toast(error instanceof Error ? error.message : 'Could not add song.', 'error'));
+      };
+      collectionForm.addEventListener('submit', onCollectionSubmit);
+      cleanups.push(
+        () => outlet.removeEventListener('click', onSongAction),
+        () => setlistForm.removeEventListener('submit', onSetlistSubmit),
+        () => collectionForm.removeEventListener('submit', onCollectionSubmit),
+      );
       $('[data-act="speed"]', outlet)!.addEventListener('input', (e) => {
         prefs.scrollSpeed = Number((e.target as HTMLInputElement).value);
         savePrefs();
@@ -566,6 +869,11 @@ export function songView(): View {
       const onKey = (e: KeyboardEvent) => {
         const t = e.target as HTMLElement;
         if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key === 'Escape' && document.body.classList.contains('song-performance-mode')) {
+          e.preventDefault();
+          void togglePerformance();
+          return;
+        }
         const map: Record<string, () => void> = {
           ']': () => transpose(1),
           '[': () => transpose(-1),

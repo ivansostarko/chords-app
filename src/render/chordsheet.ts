@@ -45,26 +45,49 @@ export function renderSheet(content: string, format: ContentFormat, semitones: n
         seg.label ? `<figcaption>${esc(seg.label)}</figcaption>` : ''
       }<div class="alphatex-toolbar"></div><div class="alphatex-target"><div class="alphatex-loading">Loading tablature…</div></div></figure>`;
     }
-    try {
-      // ChordSheetJS' HTML formatter does not escape text, so escape the source up front.
-      // (Chord names never contain &, < or >, so transposition is unaffected.)
-      const song = parserFor(format).parse(escapeSource(seg.source));
-      for (const line of song.lines) {
-        for (const item of line.items as unknown as { chords?: unknown }[]) {
-          if (typeof item.chords === 'string' && item.chords.trim()) {
-            const next = transposeChord(item.chords, semitones, targetKey);
-            item.chords = next;
-            for (const c of next.split(/\s+/)) if (c && !chords.includes(c)) chords.push(c);
-          }
+    const chunks: { bar: number | null; source: string }[] = [];
+    if (format === 'chordpro') {
+      let bar: number | null = null;
+      let lines: string[] = [];
+      const flush = () => {
+        if (lines.length) chunks.push({ bar, source: lines.join('\n') });
+        lines = [];
+      };
+      for (const line of seg.source.split('\n')) {
+        const marker = /^\s*\{sync:\s*(\d{1,5})\}\s*$/i.exec(line);
+        if (marker) {
+          flush();
+          bar = Number(marker[1]);
+        } else {
+          lines.push(line);
         }
       }
-      // Song-level metadata (title etc.) comes from post fields, so drop formatter headings.
-      return formatter.format(song).replace(/<h[12] class="(?:title|subtitle)">[\s\S]*?<\/h[12]>/g, '');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      errors.push(msg);
-      return `<div class="parse-error"><strong>Could not parse this section:</strong> ${esc(msg)}<pre>${esc(seg.source)}</pre></div>`;
+      flush();
+    } else {
+      chunks.push({ bar: null, source: seg.source });
     }
+    return chunks.map(({ bar, source }) => {
+      try {
+        // ChordSheetJS' HTML formatter does not escape text, so escape the source up front.
+        // (Chord names never contain &, < or >, so transposition is unaffected.)
+        const song = parserFor(format).parse(escapeSource(source));
+        for (const line of song.lines) {
+          for (const item of line.items as unknown as { chords?: unknown }[]) {
+            if (typeof item.chords === 'string' && item.chords.trim()) {
+              const next = transposeChord(item.chords, semitones, targetKey);
+              item.chords = next;
+              for (const c of next.split(/\s+/)) if (c && !chords.includes(c)) chords.push(c);
+            }
+          }
+        }
+        const markup = formatter.format(song).replace(/<h[12] class="(?:title|subtitle)">[\s\S]*?<\/h[12]>/g, '');
+        return bar === null ? markup : `<div class="sync-cue" data-sync-beat="${bar}">${markup}</div>`;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(msg);
+        return `<div class="parse-error"><strong>Could not parse this section:</strong> ${esc(msg)}<pre>${esc(source)}</pre></div>`;
+      }
+    }).join('\n');
   });
 
   return { html: parts.join('\n'), chords, segments, errors };

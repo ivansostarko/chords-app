@@ -32,6 +32,7 @@ const adminSettingsView = () => import('./views/admin/settings').then((m) => m.a
 const legalView = () => import('./views/legal');
 const albumsView = () => import('./views/albums').then((m) => m.albumsView());
 const albumView = () => import('./views/albums').then((m) => m.albumView());
+const accountView = () => import('./views/account').then((m) => m.accountView());
 
 // Public
 route('/', homeView);
@@ -41,6 +42,7 @@ route('/category/:slug', () => songsView('category'));
 route('/artists', artistsView);
 route('/albums', albumsView);
 route('/album/:slug', albumView);
+route('/account', accountView);
 route('/privacy-policy', () => legalView().then((m) => m.legalView('privacy')));
 route('/terms-of-use', () => legalView().then((m) => m.legalView('terms')));
 route('/song/:slug', songView);

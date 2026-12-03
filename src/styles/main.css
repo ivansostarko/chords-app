@@ -3005,6 +3005,222 @@ a.stat:hover {
   }
 }
 
+/* ---------- Personal songbook and practice tools ---------- */
+.account-page {
+  max-width: 1000px;
+}
+.account-auth-grid,
+.account-create-grid,
+.account-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.account-create-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.account-auth-form,
+.account-create-form,
+.account-page > .panel,
+.account-lists > .panel {
+  padding: 18px;
+}
+.account-auth-form,
+.account-create-form {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.account-auth-form .field,
+.account-create-form .field {
+  margin: 0;
+}
+.account-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.account-song-list,
+.account-practice-list,
+.account-pattern-list,
+.setlist-songs {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.account-song-list li,
+.account-practice-list li,
+.account-pattern-list li,
+.setlist-songs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.account-song-list li > a,
+.account-practice-list li > a,
+.setlist-songs li > a {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+}
+.account-group {
+  border-top: 1px solid var(--line-soft);
+  padding: 12px 0;
+}
+.account-group summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+.setlist-songs {
+  list-style: decimal;
+  padding-left: 24px;
+}
+.setlist-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.setlist-transpose {
+  width: 52px;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.account-pattern-list code {
+  margin-left: 10px;
+}
+.account-danger {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--line));
+  border-radius: var(--radius);
+}
+.account-danger summary {
+  color: var(--danger);
+  font-weight: 600;
+  cursor: pointer;
+}
+.account-danger form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.account-danger .field {
+  min-width: 240px;
+  margin: 0;
+}
+.practice-panel {
+  margin: 12px auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.practice-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.practice-controls .field {
+  min-width: 100px;
+  flex: 1;
+  margin: 0;
+}
+.practice-controls .field:nth-child(4) {
+  min-width: min(250px, 100%);
+  flex: 2;
+}
+.practice-readout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  margin-top: 10px;
+}
+.practice-stroke {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 700 1.4rem/1 var(--font-mono);
+}
+.setlist-add {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.setlist-add .field {
+  min-width: min(240px, 100%);
+  flex: 1;
+  margin: 0;
+}
+.setlist-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.sync-cue {
+  border-radius: 7px;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.sync-cue.is-sync-current {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+body.song-performance-mode {
+  padding-top: 56px;
+}
+.song-performance-mode .site-header,
+.song-performance-mode .site-footer,
+.song-performance-mode .song-head .crumbs,
+.song-performance-mode .song-album-art,
+.song-performance-mode .song-feedback,
+.song-performance-mode .song-video,
+.song-performance-mode .song-footer {
+  display: none !important;
+}
+.song-performance-mode .song-toolbar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+}
+.song-performance-mode .song-head {
+  padding-top: 16px;
+}
+@media (max-width: 700px) {
+  .account-auth-grid,
+  .account-create-grid,
+  .account-lists {
+    grid-template-columns: 1fr;
+  }
+  .account-head {
+    align-items: flex-start;
+  }
+  .setlist-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
 /* ---------- Print: clean black-on-white songsheet ---------- */
 @media print {
   @page {
@@ -3035,6 +3251,8 @@ a.stat:hover {
   .song-video,
   .song-feedback,
   .song-footer,
+  .practice-panel,
+  .setlist-nav,
   .alphatex-toolbar,
   .toasts {
     display: none !important;
