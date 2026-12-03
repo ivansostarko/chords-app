@@ -32,6 +32,7 @@ describe('renderSheet', () => {
     expect(refren.html).toBe(verse.html);
     expect(labeled.html).toBe(labeledVerse.html);
     expect(labeled.html).toContain('Refren');
+    expect(refren.html).toContain('paragraph verse');
     expect(refren.chords).toEqual(['G']);
     expect(shorthand.chords).toEqual(['C']);
     expect(shorthand.html).not.toContain('chorus');

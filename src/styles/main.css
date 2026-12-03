@@ -2061,6 +2061,9 @@ body.is-admin .site-footer {
   margin-bottom: 1.4em;
   break-inside: avoid;
 }
+.chord-sheet .paragraph.verse {
+  padding-top: 0.7em;
+}
 .chord-sheet .row {
   display: flex;
   flex-wrap: wrap;
