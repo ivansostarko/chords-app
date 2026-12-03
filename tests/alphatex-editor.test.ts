@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  extractAlphaTexLyrics,
   hasTabsOnlyAlphaTex,
   initialTabGrid,
   parseAlphaTexTab,
@@ -32,6 +33,16 @@ describe('alphaTex visual editor', () => {
     expect(tabGridToAlphaTex(ukulele, 'ukulele', true, null)).toContain(
       '\\track "Ukulele"\n\\staff {tabs}\n\\tuning (A4 E4 C4 G4)\n:4 3.1',
     );
+  });
+
+  it('writes and reads alphaTex lyrics aligned to notes', () => {
+    const beats = initialTabGrid();
+    beats[0]!.frets[0] = '0';
+    const alphaTex = tabGridToAlphaTex(beats, 'guitar', false, null, 'Hello "world"');
+    expect(alphaTex).toContain('\\lyrics "Hello \\"world\\""');
+    expect(extractAlphaTexLyrics(alphaTex)).toBe('Hello "world"');
+    expect(extractAlphaTexLyrics('.\n\\lyrics 0 "First verse"\n:4 0.1')).toBe('First verse');
+    expect(extractAlphaTexLyrics('.\n:4 0.1')).toBe('');
   });
 
   it('rejects empty or invalid fret grids', () => {

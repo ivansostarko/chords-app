@@ -1942,6 +1942,25 @@ body.is-admin .site-footer {
   width: auto;
   font-size: 0.85rem;
 }
+.at-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.at-volume input {
+  width: 96px;
+  min-height: 28px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.at-volume output {
+  min-width: 34px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
 .at-status {
   font-size: 0.8rem;
   color: var(--muted);
@@ -2666,6 +2685,13 @@ a.stat:hover {
 .alpha-grid-label {
   max-width: 260px;
   padding-inline: 14px;
+}
+.alpha-grid-lyrics {
+  max-width: 480px;
+}
+.alpha-grid-lyrics textarea {
+  min-height: 58px;
+  font-family: var(--font-mono);
 }
 .alpha-grid-wrap {
   padding: 0 14px 12px;

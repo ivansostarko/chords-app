@@ -45,6 +45,7 @@ export function tabGridToAlphaTex(
   instrument: SongInstrument,
   tabsOnly: boolean,
   tempo: number | null,
+  lyrics = '',
 ): string {
   const stringCount = tabStringNames(instrument).length;
   if (tempo !== null && (!Number.isInteger(tempo) || tempo < 20 || tempo > 400)) {
@@ -75,14 +76,21 @@ export function tabGridToAlphaTex(
   });
   const tuning = instrument === 'ukulele' ? 'A4 E4 C4 G4' : 'E4 B3 G3 D3 A2 E2';
   const score = tabsOnly ? 'tabs' : 'score tabs';
+  const lyricText = lyrics.trim().replace(/\s+/g, ' ');
   return [
     ...(tempo ? [`\\tempo ${tempo}`] : []),
     '.',
     `\\track "${instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}"`,
     `\\staff {${score}}`,
     `\\tuning (${tuning})`,
+    ...(lyricText ? [`\\lyrics "${lyricText.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`] : []),
     tokens.join(' '),
   ].join('\n');
+}
+
+export function extractAlphaTexLyrics(source: string): string {
+  const match = /^[ \t\r]*\\lyrics(?:[ \t]+\d+)?[ \t]+"((?:\\.|[^"\\])*)"[ \t\r]*$/im.exec(source);
+  return match?.[1]?.replace(/\\(["\\])/g, '$1') ?? '';
 }
 
 export function hasTabsOnlyAlphaTex(content: string): boolean {

@@ -4,6 +4,7 @@ import { slugify } from '../../../shared/slug';
 import { api, ApiError } from '../../api';
 import {
   hasTabsOnlyAlphaTex,
+  extractAlphaTexLyrics,
   initialTabGrid,
   MAX_TAB_BEATS,
   setAlphaTexStaffMode,
@@ -101,6 +102,7 @@ function editorForm(
   const instrument = p.instrument ?? (/ukulele/i.test(p.tuning ?? '') ? 'ukulele' : 'guitar');
   const alphaTex = splitSegments(p.content ?? '').find((segment) => segment.type === 'alphatex');
   const tabGrid = initialTabGrid(alphaTex?.source, instrument);
+  const tabLyrics = alphaTex ? extractAlphaTexLyrics(alphaTex.source) : '';
   const opt = (v: string, cur: string | undefined, label = v) => html`<option value="${v}" ${v === (cur ?? '') ? 'selected' : ''}>${label}</option>`;
   return html`
     <form class="editor" id="editor" novalidate>
@@ -154,8 +156,9 @@ function editorForm(
           <em class="field-error" data-for="content"></em>
           <details class="meta-box alpha-grid-editor" data-alpha-grid ${alphaTex ? 'open' : ''}>
             <summary>Visual alphaTex tablature editor</summary>
-            <p class="muted small">Edit each beat like a small tab staff. Leave a string blank to mute it; use 0 for an open string. Changes convert to a playable alphaTex block.</p>
+            <p class="muted small">Edit each beat like a small tab staff. Leave a string blank to mute it; use 0 for an open string. Lyrics are aligned to successive beats; separate syllables with spaces.</p>
             <label class="field alpha-grid-label"><span>Tab label</span><input data-grid-label value="${alphaTex?.label || 'Tab'}" maxlength="80" /></label>
+            <label class="field alpha-grid-label alpha-grid-lyrics"><span>Lyrics</span><textarea data-grid-lyrics rows="2" maxlength="1000" placeholder="One word or syllable per beat">${tabLyrics}</textarea></label>
             <div class="alpha-grid-wrap" data-tab-grid>${tabGridMarkup(tabGrid, instrument)}</div>
             <div class="alpha-grid-actions">
               <button type="button" class="btn btn-ghost btn-sm" data-tab-beat="add" ${tabGrid.length >= MAX_TAB_BEATS ? 'disabled' : ''}>Add beat</button>
@@ -294,7 +297,11 @@ export function editorView(): View {
       current = () => JSON.stringify({
         ...collect(),
         status: undefined,
-        visualTabGrid: { instrument: tabGridInstrument, beats: tabGridBeats },
+        visualTabGrid: {
+          instrument: tabGridInstrument,
+          beats: tabGridBeats,
+          lyrics: ($('[data-grid-lyrics]', main) as HTMLTextAreaElement).value,
+        },
       });
       initial = current();
 
@@ -391,6 +398,7 @@ export function editorView(): View {
               f('instrument').value as SongInstrument,
               ($('[data-tabs-only]', main) as HTMLInputElement).checked,
               tempoValue ? Number(tempoValue) : null,
+              ($('[data-grid-lyrics]', main) as HTMLTextAreaElement).value,
             );
             content.value = upsertAlphaTexBlock(content.value, alphaTex, ($('[data-grid-label]', main) as HTMLInputElement).value);
             content.dispatchEvent(new Event('input', { bubbles: true }));

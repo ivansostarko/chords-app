@@ -25,7 +25,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 - 🖐 **Chord diagrams** for guitar, ukulele and alternate guitar tunings ([SVGuitar](https://github.com/omnibrain/svguitar) + [chords-db](https://github.com/tombatossals/chords-db)); click to cycle voicings
 - 🎸 Choose Guitar or Ukulele for each song; chord diagrams use that instrument's voicings
 - 🎼 Song cards label Guitar tab or Ukulele tab; filter the song list by instrument
-- 🎵 **Notation + tablature with playback** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
+- 🎵 **Notation + tablature with playback, speed and volume controls** via [alphaTab](https://alphatab.net) (alphaTex), plus plain ASCII tab blocks
 - ⭐ Anonymous star ratings and nickname-based comments on each song; comment submissions are protected by Turnstile
 - 📜 Auto-scroll with adjustable speed, font size, two-column mode, print-friendly sheets
 - ⌨️ Keyboard shortcuts: `[` `]` transpose · `-` `=` size · `s` scroll · `d` diagrams · `c` columns · `/` search
@@ -39,7 +39,7 @@ Runs entirely on Cloudflare's free tier — Pages + Functions + D1.
 **For you (admin)**
 - 🔐 Password login (Argon2id hash, signed HttpOnly cookie, rate-limited, Cloudflare Turnstile verification)
 - ✍️ Split-screen editor with **live preview**, snippet toolbar, format converter, `Ctrl/⌘+S`
-- 🎼 Beat-by-beat visual tab editor in the song editor; convert fret entries to alphaTex and choose tablature-only display
+- 🎼 Beat-by-beat visual tab editor with optional lyrics in the song editor; convert fret entries to alphaTex and choose tablature-only display
 - 🗂 Artist management with R2-hosted images · drafts & publishing · featured songs · view counts
 - 🖼 Album cover uploads to private R2 storage, served through the app
 - 💾 Create and restore database backups in private R2, including linked album artwork

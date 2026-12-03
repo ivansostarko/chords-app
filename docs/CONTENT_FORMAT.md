@@ -87,7 +87,7 @@ E|-3---------------|
 
 ### alphaTex — real notation, tablature and playback
 
-Rendered by [alphaTab](https://alphatab.net): standard notation + tab, playback with tempo control, and a cursor that follows the music.
+Rendered by [alphaTab](https://alphatab.net): standard notation + tab, playback with adjustable speed and volume, and a cursor that follows the music.
 
 ```text
 {start_of_alphatex: Intro riff}
@@ -97,6 +97,7 @@ Rendered by [alphaTab](https://alphatab.net): standard notation + tab, playback 
 \track "Guitar"
 \staff {score tabs}
 \tuning (E4 B3 G3 D3 A2 E2)
+\lyrics "The words align with successive notes"
 :8 3.6 0.4 0.3 0.4 0.3 0.4 0.3 0.4 | 0.5 2.4 0.3 2.4 0.3 2.4 0.3 2.4 |
 {end_of_alphatex}
 ```
@@ -113,11 +114,12 @@ alphaTex cheat-sheet:
 | `\staff {tabs}` | Tab only · `{score tabs}` notation + tab · `{score}` notation only |
 | `\tuning (...)` | String tuning, high to low |
 | `\tempo 92` | Tempo in BPM |
+| `\lyrics "..."` | Lyrics aligned to successive beats; separate syllables with spaces |
 | `3.6{h}` `5.3{b (0 4)}` `7.2{v}` | Hammer-on, bend, vibrato (effects in `{}`) |
 
 Full reference: <https://alphatab.net/docs/alphatex/introduction>. alphaTex blocks are not transposed (the fret numbers are absolute).
 
-In the admin song editor, expand **Visual alphaTex tablature editor** to enter fret numbers by string and beat. Choose a note duration for each beat and select **Convert grid to alphaTex**; this replaces the first alphaTex block or adds one without removing lyrics or other content. Existing alphaTex note events and chords are loaded into the grid when they use standard `fret.string` syntax. Choose **Tablature only** to hide standard notation; this writes `\staff {tabs}` into alphaTex while keeping the notes available as tablature.
+In the admin song editor, expand **Visual alphaTex tablature editor** to enter fret numbers by string and beat. Choose a note duration for each beat, optionally enter lyrics aligned to successive beats, and select **Convert grid to alphaTex**; this replaces the first alphaTex block or adds one while preserving other song content. Existing alphaTex note events, chords and lyrics are loaded into the editor when they use standard syntax. Choose **Tablature only** to hide standard notation; this writes `\staff {tabs}` into alphaTex while keeping the notes available as tablature.
 
 ## Metadata fields
 

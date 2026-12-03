@@ -135,12 +135,22 @@ export async function renderAlphaTex(figure: HTMLElement, source: string, opts: 
       <label class="at-speed">Speed <select data-at="speed">
         <option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option>
       </select></label>
+      <label class="at-volume">Volume <input type="range" min="0" max="100" value="100" data-at="volume" aria-label="Playback volume" />
+        <output data-at="volume-value">100%</output></label>
       <span class="at-status">Loading sounds…</span>`;
     const play = toolbar.querySelector<HTMLButtonElement>('[data-at="play"]')!;
     const stop = toolbar.querySelector<HTMLButtonElement>('[data-at="stop"]')!;
     const status = toolbar.querySelector<HTMLElement>('.at-status')!;
     toolbar.querySelector<HTMLSelectElement>('[data-at="speed"]')!.addEventListener('change', (e) => {
       api.playbackSpeed = Number((e.target as HTMLSelectElement).value);
+    });
+    const volume = toolbar.querySelector<HTMLInputElement>('[data-at="volume"]')!;
+    const volumeValue = toolbar.querySelector<HTMLOutputElement>('[data-at="volume-value"]')!;
+    volume.addEventListener('input', () => {
+      const percent = Number(volume.value);
+      api.masterVolume = percent / 100;
+      volumeValue.value = `${percent}%`;
+      volumeValue.textContent = `${percent}%`;
     });
     api.soundFontLoad.on((e: { loaded: number; total: number }) => {
       status.textContent = `Loading sounds… ${Math.round((e.loaded / Math.max(1, e.total)) * 100)}%`;
