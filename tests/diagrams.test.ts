@@ -25,4 +25,25 @@ describe('chord diagrams', () => {
     expect(voicing?.strings).toBe(6);
     expect(voicing?.positions.length).toBeGreaterThan(0);
   });
+
+  it.each([
+    'C7#9', 'C7b9', 'C7b5', 'C9', 'C11', 'C13', 'Cmaj9', 'Cmaj11', 'Cmaj13',
+    'Cm6', 'Cm9', 'Cm11', 'Cmmaj7', 'Cmmaj9', 'Cadd9', 'C69', 'Calt', 'C7sg',
+    'C/E', 'Cm/E', 'C5', 'C13b9', 'C13b5b9', 'C7b9#5', 'Cb13#9', 'Cb13b9',
+  ])('finds a voicing for %s', async (name) => {
+    const voicing = await findVoicing(name);
+    expect(voicing?.positions.length).toBeGreaterThan(0);
+  });
+
+  it('generates extended chord voicings for alternate tunings', async () => {
+    const voicing = await findVoicing('Cmaj9', 'DADGAD (D A D G A D)');
+    expect(voicing?.strings).toBe(6);
+    expect(voicing?.positions.length).toBeGreaterThan(0);
+  });
+
+  it('supports flat extension names from the ukulele chord database', async () => {
+    const voicing = await findVoicing('Cb13#9', 'Ukulele (G C E A)');
+    expect(voicing?.strings).toBe(4);
+    expect(voicing?.positions.length).toBeGreaterThan(0);
+  });
 });

@@ -2146,7 +2146,7 @@ body.is-admin .site-footer {
 }
 .song-intro {
   margin: 0 0 1.5em;
-  padding: 14px 18px;
+  padding: 14px 18px 24px;
   border-left: 3px solid var(--accent);
   border-radius: 0 var(--radius) var(--radius) 0;
   background: var(--surface-2);
@@ -3260,6 +3260,9 @@ a.stat:hover {
 /* ---------- Personal songbook and practice tools ---------- */
 .account-page {
   max-width: 1000px;
+}
+.account-page > .panel.account-patterns {
+  padding-bottom: 26px;
 }
 .account-auth-grid,
 .account-create-grid,

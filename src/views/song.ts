@@ -192,7 +192,8 @@ export function songView(): View {
                   <button class="icon-btn" data-act="favorite" aria-pressed="false" title="Save song to bookmarks" aria-label="Bookmark song">${icon('star', 16)}<span class="tool-text">Save</span></button>
                   <button class="icon-btn" data-act="practice" aria-expanded="false" aria-controls="practice-panel" title="Open practice tools">${icon('music', 16)}<span class="tool-text">Practice</span></button>
                   <button class="icon-btn" data-act="performance" aria-pressed="false" title="Enter performance mode">${icon('play', 16)}<span class="tool-text">Perform</span></button>
-                  <button class="icon-btn" data-act="print" title="Export PDF or print" aria-label="Export PDF">${icon('print', 16)}<span class="tool-text">PDF</span></button>
+                  <button class="icon-btn" data-act="pdf" title="Export PDF (choose Save as PDF in the print dialog)" aria-label="Export song as PDF">${icon('print', 16)}<span class="tool-text">PDF</span></button>
+                  <button class="icon-btn" data-act="print" title="Print song" aria-label="Print song">${icon('print', 16)}<span class="tool-text">Print</span></button>
                   <button class="icon-btn" data-act="share" title="Share / copy link" aria-label="Share">${icon('share', 16)}</button>
                   ${isAdmin ? html`<a class="icon-btn" href="/admin/posts/${p.id}" title="Edit" aria-label="Edit">${icon('edit', 16)}</a>` : ''}
                 </div>
@@ -569,8 +570,7 @@ export function songView(): View {
         $$('.chord', sheetEl).forEach((c) => c.setAttribute('translate', 'no'));
         if (prefs.diagrams) void paintDiagrams();
       };
-      const printSong = async () => {
-        const button = $('[data-act="print"]', outlet) as HTMLButtonElement;
+      const printSong = async (button: HTMLButtonElement) => {
         button.disabled = true;
         try {
           await sheet?.prepareForPrint();
@@ -587,7 +587,7 @@ export function songView(): View {
       const onPrintShortcut = (event: KeyboardEvent) => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
           event.preventDefault();
-          void printSong();
+          void printSong($('[data-act="print"]', outlet) as HTMLButtonElement);
         }
       };
       window.addEventListener('beforeprint', onBeforePrint);
@@ -878,8 +878,9 @@ export function songView(): View {
           void startPractice();
         } else if (act === 'metronome-stop') {
           finishPractice?.();
-        } else if (act === 'print') {
-          void printSong();
+        } else if (act === 'print' || act === 'pdf') {
+          const button = (e.target as Element).closest<HTMLButtonElement>('[data-act="print"], [data-act="pdf"]');
+          if (button) void printSong(button);
         }
         else if (act === 'share') void share();
       };

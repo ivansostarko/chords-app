@@ -37,13 +37,17 @@ const DB_KEY: Record<string, string> = {
 
 const SUFFIX_ALIASES: Record<string, string> = {
   '': 'major', M: 'major', maj: 'major',
-  m: 'minor', min: 'minor', '-': 'minor',
-  M7: 'maj7', 'Δ': 'maj7', 'Δ7': 'maj7', ma7: 'maj7',
+  m: 'minor', min: 'minor', mi: 'minor', '-': 'minor',
+  M7: 'maj7', 'Δ': 'maj7', 'Δ7': 'maj7', '∆': 'maj7', '∆7': 'maj7', ma7: 'maj7',
+  M9: 'maj9', M11: 'maj11', M13: 'maj13',
   min7: 'm7', '-7': 'm7',
   sus: 'sus4', '°': 'dim', o: 'dim', '°7': 'dim7', o7: 'dim7',
   '+': 'aug', ø: 'm7b5', 'ø7': 'm7b5', 'm7-5': 'm7b5',
   '7sus': '7sus4', add2: 'add9', madd2: 'madd9', '6/9': '69', mmaj7: 'mmaj7', mM7: 'mmaj7',
-  '5': 'major', // power chords: show the full major shape as the closest helpful voicing
+  'mMaj7': 'mmaj7', 'm(maj7)': 'mmaj7', '5': 'power',
+  'maj6': '6', 'mMaj9': 'mmaj9', 'mMaj11': 'mmaj11',
+  '7alt': 'alt', '7#5': 'aug7', '7+': 'aug7', '7-5': '7b5',
+  '9-5': '9b5', 'maj7+5': 'maj7#5', 'maj7-5': 'maj7b5',
 };
 
 export interface Voicing {
@@ -57,10 +61,25 @@ const NOTE: Record<string, number> = {
   'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11, Cb: 11,
 };
 const CHORD_INTERVALS: Record<string, number[]> = {
-  major: [0, 4, 7], minor: [0, 3, 7], '7': [0, 4, 7, 10], maj7: [0, 4, 7, 11],
-  m7: [0, 3, 7, 10], m7b5: [0, 3, 6, 10], sus2: [0, 2, 7], sus4: [0, 5, 7],
-  dim: [0, 3, 6], dim7: [0, 3, 6, 9], aug: [0, 4, 8], add9: [0, 2, 4, 7],
-  madd9: [0, 2, 3, 7], '69': [0, 2, 4, 7, 9], mmaj7: [0, 3, 7, 11],
+  major: [0, 4, 7], minor: [0, 3, 7], power: [0, 7],
+  '7': [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
+  m7b5: [0, 3, 6, 10], sus2: [0, 2, 7], sus4: [0, 5, 7], '7sus4': [0, 5, 7, 10],
+  dim: [0, 3, 6], dim7: [0, 3, 6, 9], aug: [0, 4, 8],
+  '6': [0, 4, 7, 9], m6: [0, 3, 7, 9], add9: [0, 2, 4, 7], madd9: [0, 2, 3, 7],
+  '69': [0, 2, 4, 7, 9], m69: [0, 2, 3, 7, 9], mmaj7: [0, 3, 7, 11],
+  '7b5': [0, 4, 6, 10], '7#9': [0, 4, 7, 10, 3], '7b9': [0, 4, 7, 10, 1],
+  aug7: [0, 4, 8, 10], '7sg': [0, 4, 7, 10], '9': [0, 2, 4, 7, 10],
+  '9b5': [0, 2, 4, 6, 10], '9#11': [0, 2, 4, 6, 7, 10],
+  '11': [0, 2, 4, 5, 7, 10], '13': [0, 2, 4, 5, 7, 9, 10],
+  aug9: [0, 2, 4, 8, 10], alt: [0, 1, 3, 4, 6, 8, 10],
+  m9: [0, 2, 3, 7, 10], m9b5: [0, 2, 3, 6, 10],
+  m11: [0, 2, 3, 5, 7, 10], maj9: [0, 2, 4, 7, 11],
+  maj11: [0, 2, 4, 5, 7, 11], maj13: [0, 2, 4, 5, 7, 9, 11],
+  'maj7b5': [0, 4, 6, 11], 'maj7#5': [0, 4, 8, 11],
+  mmaj9: [0, 2, 3, 7, 11], mmaj11: [0, 2, 3, 5, 7, 11],
+  mmaj7b5: [0, 3, 6, 11], '13b5b9': [0, 1, 4, 6, 7, 9, 10],
+  '13b9': [0, 1, 4, 7, 9, 10], '7b9#5': [0, 1, 4, 8, 10],
+  'b13#9': [0, 3, 4, 7, 8, 10], 'b13b9': [0, 1, 4, 7, 8, 10],
 };
 
 function tuningNotes(tuning: string, selectedInstrument?: SongInstrument): { instrument: SongInstrument; notes: number[] } | null {
@@ -124,10 +143,15 @@ export async function findVoicing(
 ): Promise<Voicing | null> {
   const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(name.replace('♯', '#').replace('♭', 'b'));
   if (!m) return null;
-  const key = DB_KEY[m[1]! + m[2]!];
+  let rootName = m[1]! + m[2]!;
+  let rawSuffix = m[3] ?? '';
+  if (m[2] === 'b' && CHORD_INTERVALS[`b${rawSuffix}`]) {
+    rootName = m[1]!;
+    rawSuffix = `b${rawSuffix}`;
+  }
+  const key = DB_KEY[rootName];
   if (!key) return null;
   const parsedTuning = tuningNotes(tuning, instrument);
-  const rawSuffix = m[3] ?? '';
   const suffix = SUFFIX_ALIASES[rawSuffix] ?? rawSuffix;
   const bass = m[4];
 
@@ -138,7 +162,7 @@ export async function findVoicing(
         ? '4,9,2,7,11,4'
         : '';
   if (parsedTuning && parsedTuning.notes.join(',') !== standardTuning) {
-    const root = NOTE[m[1]! + m[2]!];
+    const root = NOTE[rootName];
     const intervals = CHORD_INTERVALS[suffix];
     if (root === undefined || !intervals) return null;
     const bassNote = bass ? NOTE[bass] : undefined;
@@ -149,12 +173,21 @@ export async function findVoicing(
   const resolvedInstrument = parsedTuning?.instrument ?? 'guitar';
   const db = await loadDb(resolvedInstrument);
   const list = db.chords[key];
-  if (!list) return null;
   let found: DbChord | undefined;
-  if (bass && suffix === 'major') found = list.find((c) => c.suffix === `/${bass}`);
-  if (bass && suffix === 'minor') found = list.find((c) => c.suffix === `m/${bass}`);
-  found ??= list.find((c) => c.suffix === suffix);
-  if (!found) return null;
+  if (list) {
+    if (bass && suffix === 'major') found = list.find((c) => c.suffix === `/${bass}`);
+    if (bass && suffix === 'minor') found = list.find((c) => c.suffix === `m/${bass}`);
+    found ??= list.find((c) => c.suffix === suffix);
+  }
+  if (!found) {
+    const intervals = CHORD_INTERVALS[suffix];
+    if (!intervals) return null;
+    const root = NOTE[rootName];
+    const bassNote = bass ? NOTE[bass] : undefined;
+    const tuningNotes = parsedTuning?.notes ?? [4, 9, 2, 7, 11, 4];
+    const positions = generatedPositions(root, intervals, tuningNotes, bassNote);
+    return positions.length ? { name, positions, strings: tuningNotes.length } : null;
+  }
   return { name, positions: found.positions, strings: resolvedInstrument === 'ukulele' ? 4 : 6 };
 }
 

@@ -136,7 +136,7 @@ export function accountView(): View {
                     </details>`) : html`<p class="muted">Create a setlist for rehearsals or performances.</p>`}
                 </section>
               </div>
-              <section class="panel"><h2>Your strumming patterns</h2>
+              <section class="panel account-patterns"><h2>Your strumming patterns</h2>
                 ${snapshot.patterns.length ? html`<ul class="account-pattern-list">${snapshot.patterns.map((pattern) => html`
                   <li><span><strong>${pattern.name}</strong><code>${pattern.pattern}</code></span><button class="linklike" type="button" data-account-act="pattern-delete" data-pattern-id="${pattern.id}">Delete</button></li>`)}</ul>` : html`<p class="muted">Save patterns here to use them from the practice panel.</p>`}
               </section>
