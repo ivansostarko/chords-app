@@ -201,7 +201,7 @@ export function songView(): View {
                   <button class="icon-btn" data-act="practice" aria-expanded="false" aria-controls="practice-panel" title="Open practice tools">${icon('music', 16)}<span class="tool-text">Practice</span></button>
                   <button class="icon-btn" data-act="performance" aria-pressed="false" title="Enter performance mode">${icon('play', 16)}<span class="tool-text">Perform</span></button>
                   <button class="icon-btn" data-act="pdf" title="Export PDF (choose Save as PDF in the print dialog)" aria-label="Export song as PDF">${icon('print', 16)}<span class="tool-text">PDF</span></button>
-                  <button class="icon-btn" data-act="print" title="Print song" aria-label="Print song">${icon('print', 16)}<span class="tool-text">Print</span></button>
+                  <button class="icon-btn" data-act="print" title="Print song" aria-label="Print song">${icon('print', 16)}</button>
                   <button class="icon-btn" data-act="share" title="Share / copy link" aria-label="Share">${icon('share', 16)}</button>
                   ${isAdmin ? html`<a class="icon-btn" href="/admin/posts/${p.id}" title="Edit" aria-label="Edit">${icon('edit', 16)}</a>` : ''}
                 </div>

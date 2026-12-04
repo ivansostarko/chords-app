@@ -43,7 +43,7 @@ const SUFFIX_ALIASES: Record<string, string> = {
   min7: 'm7', '-7': 'm7',
   sus: 'sus4', '°': 'dim', o: 'dim', '°7': 'dim7', o7: 'dim7',
   '+': 'aug', ø: 'm7b5', 'ø7': 'm7b5', 'm7-5': 'm7b5',
-  '7sus': '7sus4', add2: 'add9', madd2: 'madd9', '6/9': '69', mmaj7: 'mmaj7', mM7: 'mmaj7',
+  '2': 'sus2', '7sus': '7sus4', add2: 'add9', madd2: 'madd9', '6/9': '69', mmaj7: 'mmaj7', mM7: 'mmaj7',
   'mMaj7': 'mmaj7', 'm(maj7)': 'mmaj7', '5': 'power',
   'maj6': '6', 'mMaj9': 'mmaj9', 'mMaj11': 'mmaj11',
   '7alt': 'alt', '7#5': 'aug7', '7+': 'aug7', '7-5': '7b5',
