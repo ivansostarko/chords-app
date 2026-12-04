@@ -3516,7 +3516,7 @@ body.song-performance-mode {
 /* ---------- Print: clean black-on-white songsheet ---------- */
 @media print {
   @page {
-    margin: 14mm;
+    margin: 12mm 14mm;
   }
   :root,
   [data-theme='dark'],
@@ -3531,8 +3531,30 @@ body.song-performance-mode {
     --line-soft: #ccc;
     --chorus-bg: transparent;
   }
+  html {
+    font-size: 10pt;
+  }
   body {
+    display: block;
+    min-height: 0;
     background: #fff;
+    background-image: none;
+    color: #000;
+    font: 400 10pt/1.4 var(--font-body);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #app,
+  main,
+  .song {
+    width: auto;
+    max-width: none;
+    margin: 0;
+  }
+  .container {
+    width: auto;
+    max-width: none;
+    padding-inline: 0;
   }
   .site-header,
   .site-footer,
@@ -3549,18 +3571,71 @@ body.song-performance-mode {
   .toasts {
     display: none !important;
   }
+  .song-head {
+    padding-block: 0 8pt;
+    border-bottom: 1px solid #bbb;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+    break-after: avoid-page;
+    page-break-after: avoid;
+  }
+  .song-album-art {
+    display: none !important;
+  }
+  .song-h1 {
+    margin: 0;
+    color: #000;
+    font-size: 22pt;
+    line-height: 1.15;
+  }
+  .song-by {
+    color: #000;
+  }
+  .facts {
+    gap: 3pt 12pt;
+    margin-top: 8pt;
+  }
+  .facts div {
+    min-width: 0;
+    padding: 0 8pt 0 0;
+    background: transparent;
+  }
+  .facts dt {
+    font-size: 7pt;
+  }
+  .song-body {
+    padding-top: 10pt;
+  }
   .alphatex-target {
+    height: auto !important;
     min-height: 0;
-    overflow: visible;
+    overflow: visible !important;
+  }
+  .alphatex-target .at-surface {
+    position: relative !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .alphatex-target .at-surface > div:not(.at-cursors) {
+    position: relative !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    margin-bottom: 2mm;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
   }
   .alphatex-target .at-cursors {
     display: none !important;
   }
   .alphatex-target svg {
     display: block;
+    width: 100% !important;
     max-width: 100%;
-    height: auto;
-    break-inside: avoid;
+    height: auto !important;
+    break-inside: avoid-page;
     page-break-inside: avoid;
   }
   .alphatex-target svg [fill]:not([fill='none']) {
@@ -3570,38 +3645,91 @@ body.song-performance-mode {
     stroke: #000 !important;
   }
   .song-intro {
-    break-inside: avoid;
+    margin-bottom: 10pt;
+    padding: 8pt 10pt;
+    background: #f5f5f5;
+    border-left: 2pt solid #555;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
   }
-  .song-head {
-    padding-top: 0;
+  .song-intro + .alphatex-block {
+    margin-top: 8pt;
   }
-  .song-h1 {
-    font-size: 26pt;
+  .tab-block {
+    padding: 8pt;
+    background: #fff;
+    border-color: #bbb;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
   }
-  .facts div {
-    border: 0;
-    padding: 0 12px 0 0;
+  .alphatex-block {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  .alphatex-block figcaption {
+    break-after: avoid-page;
+    page-break-after: avoid;
   }
   .sheet {
-    font-size: 11pt !important;
+    font-size: 10pt !important;
+    line-height: 1.35;
+    orphans: 3;
+    widows: 3;
   }
   .sheet--columns {
     columns: auto;
     column-gap: normal;
   }
+  .chord-sheet {
+    margin-bottom: 8pt;
+  }
+  .chord-sheet .paragraph {
+    margin-bottom: 9pt;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+  .chord-sheet .paragraph h3,
+  .chord-sheet .label {
+    break-after: avoid-page;
+    page-break-after: avoid;
+  }
+  .chord-sheet .row {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+  .song-rhythm,
+  .song-notes,
+  .song-chord-reference {
+    background: #fff;
+    border-color: #bbb;
+  }
+  .song-chord-reference h2,
+  .song-rhythm h2,
+  .song-notes h2 {
+    break-after: avoid-page;
+    page-break-after: avoid;
+  }
   .diagrams {
     flex-wrap: wrap;
     overflow: visible;
+    gap: 4pt;
   }
   .diagram {
-    width: 70px;
+    width: 64px;
     border: 0;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
   }
   .diagram-count {
     display: none;
   }
-  .tab-block:not(.alphatex-block),
-  .chord-sheet .paragraph {
-    break-inside: avoid;
+  .song-rhythm-strokes li {
+    background: #fff;
+    border-color: #bbb;
+    break-inside: avoid-page;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
   }
 }
