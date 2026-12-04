@@ -2151,6 +2151,9 @@ body.is-admin .site-footer {
   border-radius: 0 var(--radius) var(--radius) 0;
   background: var(--surface-2);
 }
+.song-intro + .alphatex-block {
+  margin-top: 2.5em;
+}
 .song-intro h2 {
   margin: 0 0 0.65em;
   color: var(--muted);
