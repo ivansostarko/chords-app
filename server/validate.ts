@@ -73,6 +73,7 @@ export interface CleanPost {
   capo: number;
   tuning: string;
   tempo: number | null;
+  rhythm: string;
   difficulty: Difficulty;
   video_url: string;
   notes: string;
@@ -243,6 +244,14 @@ export function validatePost(input: PostInput): CleanPost {
     else e.instrument = 'Choose guitar or ukulele';
   }
   const notes = str(input?.notes, 5000, 'notes', e);
+  const rawRhythm = str(input?.rhythm, 100, 'rhythm', e);
+  const rhythm = rawRhythm ? rawRhythm.split(/\s+/).join(' ') : '';
+  if (rhythm) {
+    const strokes = rhythm.split(' ');
+    if (strokes.length > 32 || strokes.some((stroke) => !['D', 'U', 'x', '-'].includes(stroke))) {
+      e.rhythm = 'Use up to 32 strokes: D, U, x, or -';
+    }
+  }
   const internal_notes = str(input?.internal_notes, 5000, 'internal_notes', e);
   const tags = normalizeTags(input?.tags).join(',');
   fail(e);
@@ -262,6 +271,7 @@ export function validatePost(input: PostInput): CleanPost {
     capo,
     tuning,
     tempo,
+    rhythm,
     difficulty,
     video_url,
     notes,

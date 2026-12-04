@@ -20,6 +20,12 @@ interface Prefs {
   scrollSpeed: number;
 }
 const DEFAULT_PREFS: Prefs = { fontSize: 17, diagrams: true, columns: false, scrollSpeed: 30 };
+const RHYTHM_STROKE_DISPLAY: Record<string, { symbol: string; label: string }> = {
+  D: { symbol: '↓', label: 'Down' },
+  U: { symbol: '↑', label: 'Up' },
+  x: { symbol: '×', label: 'Muted strum' },
+  '-': { symbol: '—', label: 'Rest' },
+};
 
 function readPreloaded(slug: string): Post | null {
   const el = document.getElementById('preload-post');
@@ -139,6 +145,8 @@ export function songView(): View {
       let accountChecked = false;
       let isFavorite = false;
       const video = p.video_url ? embedUrl(p.video_url) : null;
+      const rhythmStrokes = p.rhythm ? parseRhythmPattern(p.rhythm) : [];
+      const songRhythmIsPreset = RHYTHM_PATTERNS.some((pattern) => pattern.strokes.join(' ') === p.rhythm);
 
       setHTML(
         outlet,
@@ -211,7 +219,8 @@ export function songView(): View {
                 <label class="field"><span>Meter</span><select data-meter><option value="4" selected>4/4</option><option value="3">3/4</option></select></label>
                 <label class="field"><span>Count-in</span><select data-count-in><option value="1">1 bar</option><option value="2">2 bars</option><option value="0">Off</option></select></label>
                 <label class="field"><span>Strumming pattern</span><select data-rhythm>
-                  ${RHYTHM_PATTERNS.map((pattern, index) => html`<option value="${pattern.strokes.join(' ')}" ${index === 0 ? 'selected' : ''}>${pattern.name}: ${pattern.strokes.join(' ')}</option>`)}
+                  ${p.rhythm && !songRhythmIsPreset ? html`<option value="${p.rhythm}" selected>Song pattern: ${p.rhythm}</option>` : ''}
+                  ${RHYTHM_PATTERNS.map((pattern, index) => html`<option value="${pattern.strokes.join(' ')}" ${pattern.strokes.join(' ') === p.rhythm || (index === 0 && !p.rhythm) ? 'selected' : ''}>${pattern.name}: ${pattern.strokes.join(' ')}</option>`)}
                 </select></label>
                 <button class="btn btn-primary" type="button" data-act="metronome-start">${icon('play', 16)} Start</button>
                 <button class="btn btn-ghost" type="button" data-act="metronome-stop" disabled>${icon('stop', 16)} Stop</button>
@@ -240,6 +249,19 @@ export function songView(): View {
                 <div class="song-chord-names" id="chord-names" role="list"></div>
                 <section class="diagrams" id="diagrams" aria-label="Chord diagrams" ${prefs.diagrams ? '' : 'hidden'}></section>
               </section>
+              ${rhythmStrokes.length ? html`<aside class="song-rhythm" aria-labelledby="song-rhythm-title">
+                <h2 id="song-rhythm-title">Strumming pattern</h2>
+                <p class="muted">Follow the strokes from left to right with the practice metronome; the pattern loops.</p>
+                <ol class="song-rhythm-strokes" aria-label="Strumming strokes in order">
+                  ${rhythmStrokes.map((stroke, index) => {
+                    const display = RHYTHM_STROKE_DISPLAY[stroke]!;
+                    return html`<li aria-label="Stroke ${index + 1}: ${display.label}">
+                      <strong aria-hidden="true">${display.symbol}</strong><span>${stroke}</span>
+                    </li>`;
+                  })}
+                </ol>
+                <p class="muted small"><strong>D</strong> down · <strong>U</strong> up · <strong>x</strong> muted strum · <strong>-</strong> rest</p>
+              </aside>` : ''}
               ${p.notes ? html`<aside class="song-notes"><h2>Notes</h2><p>${p.notes}</p></aside>` : ''}
               ${video ? html`<section class="song-video"><h2>Video</h2><div class="video-frame"><iframe src="${video}" title="Video for ${p.title}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></section>` : ''}
               <section class="song-feedback" id="song-feedback" aria-label="Song ratings and comments">

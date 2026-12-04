@@ -157,7 +157,8 @@ In the admin song editor, expand **Visual alphaTex tablature editor** to enter f
 | Instrument | Choose Guitar or Ukulele. Standard chord diagrams use the matching instrument database. |
 | Tuning | Free text; presets are filtered by instrument. Standard guitar and ukulele voicings use chords-db. Other recognized six-string tunings generate chord shapes from the tuning notes. Existing songs whose tuning mentions Ukulele retain the ukulele instrument when migrated. |
 | Tags | Comma separated; normalised to lowercase slugs (`Folk Rock` → `folk-rock`). |
-| Notes | Public plain text displayed on the song page — strumming patterns, tips. Line breaks are preserved. Saved account rhythm patterns use `D` (down), `U` (up), `x` (muted), and `-` (rest). |
+| Strumming pattern | Optional sequence of up to 32 space-separated strokes, shown on the song page and selected by default in its practice metronome. Use `D` (down), `U` (up), `x` (muted), and `-` (rest). |
+| Notes | Public plain text displayed on the song page — tips and other song notes. Line breaks are preserved. |
 | Internal notes | Private admin-only notes; never included in public song responses. |
 | Video | YouTube or Vimeo URL, embedded privacy-friendly (`youtube-nocookie.com`, Vimeo `dnt=1`). |
 | Featured | Shows the song on the home page. |

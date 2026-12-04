@@ -189,6 +189,9 @@ function editorForm(
                 <span id="album-art-preview">${p.album_art_key ? html`<img class="album-art-preview" src="/media/${p.album_art_key}" alt="Album art preview" />` : ''}</span>
               </label>
               <label class="field"><span>Tempo (bpm)</span><input name="tempo" type="number" min="20" max="400" value="${p.tempo ?? ''}" /><em class="field-error" data-for="tempo"></em></label>
+              <label class="field span-2"><span>Strumming pattern</span><input name="rhythm" value="${p.rhythm ?? ''}" maxlength="100" placeholder="D - D U - U D U" />
+                <small class="muted">Enter up to 32 strokes separated by spaces: D down, U up, x muted, - rest.</small>
+                <em class="field-error" data-for="rhythm"></em></label>
               <label class="field"><span>Difficulty</span><select name="difficulty">${opt('beginner', p.difficulty, 'Beginner')}${opt('intermediate', p.difficulty, 'Intermediate')}${opt('advanced', p.difficulty, 'Advanced')}</select></label>
               <label class="field"><span>Slug</span><input name="slug" value="${p.slug ?? ''}" maxlength="80" placeholder="auto" /><small class="muted">/song/<b id="slug-preview">${p.slug ?? ''}</b></small><em class="field-error" data-for="slug"></em></label>
               <label class="field span-2"><span>Tags <small class="muted">comma separated</small></span><input name="tags" value="${(p.tags ?? []).join(', ')}" placeholder="rock, acoustic, 90s" /></label>
@@ -291,6 +294,7 @@ export function editorView(): View {
           capo: Number(s('capo')),
           tuning: s('tuning'),
           tempo: s('tempo') ? Number(s('tempo')) : null,
+          rhythm: s('rhythm'),
           difficulty: s('difficulty') as PostInput['difficulty'],
           video_url: s('video_url'),
           notes: s('notes'),

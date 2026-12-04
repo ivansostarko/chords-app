@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPostById, getPostBySlug, listPosts } from '../server/repo';
+import { getPostById, getPostBySlug, listPosts, restoreDatabase, type DatabaseBackup } from '../server/repo';
 
 describe('listPosts instrument filter', () => {
   it('applies the selected instrument to both count and result queries', async () => {
@@ -57,6 +57,7 @@ describe('admin-only internal song notes', () => {
     tuning: 'Standard',
     video_url: '',
     notes: '',
+    rhythm: 'D U x -',
     internal_notes: 'Admin-only',
     created_at: '2026-01-01T00:00:00.000Z',
   };
@@ -74,6 +75,8 @@ describe('admin-only internal song notes', () => {
 
     expect(sql).not.toContain('p.internal_notes');
     expect(post).not.toHaveProperty('internal_notes');
+    expect(sql).toContain('p.rhythm');
+    expect(post?.rhythm).toBe('D U x -');
   });
 
   it('includes private notes in admin song lookups', async () => {
@@ -89,5 +92,39 @@ describe('admin-only internal song notes', () => {
 
     expect(sql).toContain('p.internal_notes');
     expect(post?.internal_notes).toBe('Admin-only');
+  });
+});
+
+describe('database backup rhythm compatibility', () => {
+  it('restores rhythm and defaults it for backups created before the field existed', async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        return { bind() { return this; } };
+      },
+      batch: async () => [],
+    } as unknown as Parameters<typeof restoreDatabase>[0];
+    const backup: DatabaseBackup = {
+      format: 'chords-app-database-backup',
+      version: 1,
+      created_at: '2026-01-01T00:00:00.000Z',
+      media_keys: [],
+      tables: {
+        categories: [],
+        artists: [],
+        albums: [],
+        posts: [{ id: 1, title: 'Old backup' }],
+        site_settings: [],
+        login_attempts: [],
+        post_revisions: [],
+      },
+    };
+
+    await restoreDatabase(db, backup);
+
+    const postsInsert = statements.find((sql) => sql.includes('INSERT INTO posts'))!;
+    expect(postsInsert).toContain('rhythm');
+    expect(postsInsert).toContain("COALESCE(json_extract(value, '$.rhythm'), '')");
   });
 });

@@ -35,7 +35,15 @@ describe('slugify', () => {
 describe('validatePost', () => {
   it('fills defaults and builds a slug', () => {
     const p = validatePost({ title: 'Hello', artist: 'World' });
-    expect(p).toMatchObject({ slug: 'hello-world', status: 'draft', capo: 0, content_format: 'chordpro', featured: 0, instrument: 'guitar' });
+    expect(p).toMatchObject({
+      slug: 'hello-world',
+      status: 'draft',
+      capo: 0,
+      content_format: 'chordpro',
+      featured: 0,
+      instrument: 'guitar',
+      rhythm: '',
+    });
     expect(p.internal_notes).toBe('');
   });
   it('validates private internal notes independently from public song notes', () => {
@@ -44,6 +52,11 @@ describe('validatePost', () => {
       internal_notes: 'Private note',
     });
     expect(() => validatePost({ title: 'Song', internal_notes: 'x'.repeat(5001) })).toThrow(HttpError);
+  });
+  it('normalizes and validates song strumming patterns', () => {
+    expect(validatePost({ title: 'Song', rhythm: '  D   - U x  ' }).rhythm).toBe('D - U x');
+    expect(() => validatePost({ title: 'Song', rhythm: 'D X U' })).toThrow(HttpError);
+    expect(() => validatePost({ title: 'Song', rhythm: Array(33).fill('D').join(' ') })).toThrow(HttpError);
   });
   it('infers ukulele for legacy tuning strings and validates explicit instrument choices', () => {
     expect(validatePost({ title: 'Ukulele tune', tuning: 'Ukulele (G C E A)' }).instrument).toBe('ukulele');

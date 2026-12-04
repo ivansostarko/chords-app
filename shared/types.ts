@@ -53,6 +53,7 @@ export interface Post extends PostSummary {
   content_format: ContentFormat;
   tuning: string;
   tempo: number | null;
+  rhythm: string;
   video_url: string;
   notes: string;
   internal_notes?: string;
@@ -93,6 +94,7 @@ export interface PostInput {
   capo?: number;
   tuning?: string;
   tempo?: number | null;
+  rhythm?: string;
   difficulty?: Difficulty;
   video_url?: string;
   notes?: string;
