@@ -3144,6 +3144,139 @@ a.stat:hover {
 .alpha-grid-actions .check {
   margin-right: auto;
 }
+.alpha-track-manager[hidden] {
+  display: none;
+}
+.alpha-track-count {
+  margin-left: auto;
+  color: var(--muted);
+  font: 500 0.78rem/1 var(--font-mono);
+}
+.alpha-track-manager-body {
+  display: grid;
+  gap: 12px;
+  padding: 4px 14px 14px;
+}
+.alpha-track-manager-body > p {
+  margin: 0;
+}
+.alpha-track-score {
+  max-width: 360px;
+}
+.alpha-track-score select {
+  min-height: 34px;
+}
+.alpha-track-list {
+  display: grid;
+  gap: 8px;
+}
+.alpha-track-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.alpha-track-rows {
+  display: grid;
+  gap: 6px;
+}
+.alpha-track-row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.alpha-track-number {
+  color: var(--muted);
+  font: 700 0.72rem/1.2 var(--font-mono);
+  white-space: nowrap;
+}
+.alpha-track-name-field {
+  min-width: 0;
+  margin: 0;
+}
+.alpha-track-name-field input {
+  min-height: 34px;
+  padding: 6px 9px;
+}
+.alpha-track-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.alpha-track-actions [aria-pressed='true'],
+.alpha-track-list-head [aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface);
+}
+.alpha-track-source {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line-soft);
+}
+.alpha-track-source summary {
+  padding: 8px 2px 2px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.alpha-track-source-body {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+.alpha-track-source-body textarea {
+  min-height: 150px;
+  resize: vertical;
+  font: 0.82rem/1.5 var(--font-mono);
+  tab-size: 2;
+}
+.alpha-track-source-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.alpha-track-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 0.55fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.alpha-track-add .field {
+  min-width: 0;
+  margin: 0;
+}
+.alpha-track-add .field > span {
+  font-size: 0.76rem;
+}
+.alpha-track-empty {
+  margin: 0;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+@media (max-width: 560px) {
+  .alpha-track-row {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .alpha-track-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .alpha-track-add {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .alpha-track-add .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
 .artist-image-field {
   grid-column: 1 / -1;
 }

@@ -17,7 +17,14 @@ export function mountSheet(
   el: HTMLElement,
   content: string,
   format: ContentFormat,
-  opts: { semitones?: number; targetKey?: string; player?: boolean; instrument?: SongInstrument } = {},
+  opts: {
+    semitones?: number;
+    targetKey?: string;
+    player?: boolean;
+    instrument?: SongInstrument;
+    alphaTexTrack?: { blockIndex: number; trackIndex: number | 'all' };
+    onAlphaTexTrackChange?: (blockIndex: number, trackIndex: number | 'all') => void;
+  } = {},
 ): MountedSheet {
   const result = renderSheet(content, format, opts.semitones ?? 0, opts.targetKey ?? '', opts.instrument);
   el.innerHTML = result.html;
@@ -31,6 +38,21 @@ export function mountSheet(
   let destroyed = false;
 
   const alphaSegments = result.segments.filter((s) => s.type === 'alphatex');
+  const initialTrackIndex = (figure: HTMLElement) => {
+    const blockIndex = Number(figure.dataset.alphatexIndex);
+    return opts.alphaTexTrack?.blockIndex === blockIndex ? opts.alphaTexTrack.trackIndex : undefined;
+  };
+  const alphaTexRenderOptions = (figure: HTMLElement, player: boolean) => {
+    const trackIndex = initialTrackIndex(figure);
+    const onTrackChange = opts.onAlphaTexTrackChange;
+    return {
+      player,
+      ...(trackIndex !== undefined ? { initialTrackIndex: trackIndex } : {}),
+      ...(onTrackChange
+        ? { onTrackChange: (selected: number | 'all') => onTrackChange(Number(figure.dataset.alphatexIndex), selected) }
+        : {}),
+    };
+  };
   el.querySelectorAll<HTMLElement>('[data-alphatex-index]').forEach((fig) => {
     const seg = alphaSegments[Number(fig.dataset.alphatexIndex)];
     if (!seg) return;
@@ -38,7 +60,7 @@ export function mountSheet(
       const current = renders.get(fig);
       if (current) return current;
       observers.get(fig)?.disconnect();
-      const pending = renderAlphaTex(fig, seg.source, { player: opts.player ?? true })
+      const pending = renderAlphaTex(fig, seg.source, alphaTexRenderOptions(fig, opts.player ?? true))
         .then((tab) => {
           if (destroyed) tab.destroy();
           else tabs.push(tab);
@@ -74,7 +96,7 @@ export function mountSheet(
         const existing = renders.get(fig);
         if (existing) return existing;
         observers.get(fig)?.disconnect();
-        const pending = renderAlphaTex(fig, segment.source, { player: false })
+        const pending = renderAlphaTex(fig, segment.source, alphaTexRenderOptions(fig, false))
           .then((tab) => {
             if (destroyed) tab.destroy();
             else tabs.push(tab);

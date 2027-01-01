@@ -3,10 +3,16 @@ import type { AlbumSummary, ContentFormat, Post, PostInput, PostRevision, SongCo
 import { slugify } from '../../../shared/slug';
 import { api, ApiError } from '../../api';
 import {
+  appendAlphaTexTrack,
   hasTabsOnlyAlphaTex,
   extractAlphaTexLyrics,
   initialTabGrid,
   MAX_TAB_BEATS,
+  parseAlphaTexTracks,
+  removeAlphaTexTrack,
+  replaceAlphaTexBlockSource,
+  replaceAlphaTexTrackSource,
+  renameAlphaTexTrack,
   renameAlphaTexBlock,
   setAlphaTexStaffMode,
   tabGridToAlphaTex,
@@ -119,6 +125,8 @@ function editorForm(
 ) {
   const instrument = p.instrument ?? (/ukulele/i.test(p.tuning ?? '') ? 'ukulele' : 'guitar');
   const alphaTex = alphaTexForInstrument(p.content ?? '', instrument, instrument);
+  const alphaTexBlocks = splitSegments(p.content ?? '').filter((segment) => segment.type === 'alphatex');
+  const hasMultiTrackAlphaTex = alphaTexBlocks.some((segment) => parseAlphaTexTracks(segment.source).length > 1);
   const tabGrid = initialTabGrid(alphaTex?.source, instrument);
   const tabLyrics = alphaTex ? extractAlphaTexLyrics(alphaTex.source) : '';
   const alphaLabel = alphaTex?.label.replace(/^(?:guitar|ukulele)\s*:\s*/i, '') || 'Tab';
@@ -173,6 +181,23 @@ function editorForm(
 [G]Write your [C]lyrics with [D]chords here
 {end_of_verse}">${p.content ?? ''}</textarea>
           <em class="field-error" data-for="content"></em>
+          <details class="meta-box alpha-track-manager" data-alpha-track-manager ${alphaTexBlocks.length ? '' : 'hidden'}
+            ${hasMultiTrackAlphaTex ? 'open' : ''}>
+            <summary>AlphaTex track manager <span class="alpha-track-count" data-alpha-track-count></span></summary>
+            <div class="alpha-track-manager-body">
+              <p class="muted small">Manage tracks in each AlphaTex score. Preview tracks independently, edit notation, rename or remove tracks, and add a guitar or ukulele track. Use the AlphaTex source above for advanced score settings.</p>
+              <label class="field alpha-track-score" data-alpha-track-score><span>AlphaTex score</span><select data-alpha-track-block aria-label="Choose AlphaTex score"></select></label>
+              <div class="alpha-track-list" data-alpha-track-list></div>
+              <div class="alpha-track-add">
+                <label class="field"><span>New track name</span><input data-alpha-track-new-name value="New Guitar Track" maxlength="80" /></label>
+                <label class="field"><span>Tuning</span><select data-alpha-track-new-instrument>
+                  <option value="guitar" ${instrument === 'guitar' ? 'selected' : ''}>Guitar</option>
+                  <option value="ukulele" ${instrument === 'ukulele' ? 'selected' : ''}>Ukulele</option>
+                </select></label>
+                <button type="button" class="btn btn-primary btn-sm" data-act="add-alpha-track">Add track</button>
+              </div>
+            </div>
+          </details>
           <details class="meta-box alpha-grid-editor" data-alpha-grid ${alphaTex ? 'open' : ''}>
             <summary>Visual alphaTex tablature editor</summary>
             <p class="muted small">Edit each beat like a small tab staff. Leave a string blank to mute it; use 0 for an open string. Lyrics are aligned to successive beats; separate syllables with spaces. Imported multi-track scores stay intact when converting a grid; the grid adds or updates a separate instrument tab.</p>
@@ -285,10 +310,21 @@ export function editorView(): View {
       const tabGrid = $('[data-tab-grid]', main)!;
       const songInstrument = post.instrument ?? (/ukulele/i.test(post.tuning ?? '') ? 'ukulele' : 'guitar');
       const alphaTexFor = (instrument: SongInstrument) => alphaTexForInstrument(content.value, instrument, songInstrument);
+      const alphaTrackManager = $('[data-alpha-track-manager]', main) as HTMLDetailsElement;
+      const alphaTrackBlockSelect = $('[data-alpha-track-block]', main) as HTMLSelectElement;
+      const alphaTrackScoreField = $('[data-alpha-track-score]', main) as HTMLLabelElement;
+      const alphaTrackList = $('[data-alpha-track-list]', main)!;
+      const alphaTrackCount = $('[data-alpha-track-count]', main)!;
+      const alphaTrackNewName = $('[data-alpha-track-new-name]', main) as HTMLInputElement;
+      const alphaTrackNewInstrument = $('[data-alpha-track-new-instrument]', main) as HTMLSelectElement;
       const alphaInstrumentSelect = $('[data-alpha-instrument]', main) as HTMLSelectElement;
       const gridLabel = $('[data-grid-label]', main) as HTMLInputElement;
       const gridLyrics = $('[data-grid-lyrics]', main) as HTMLTextAreaElement;
       const tabsOnly = $('[data-tabs-only]', main) as HTMLInputElement;
+      let selectedAlphaTexBlock = 0;
+      let alphaTexPreviewTrack: { blockIndex: number; trackIndex: number | 'all' } | null = null;
+      const alphaTexTrackDrafts = new Map<string, { blockIndex: number; trackIndex: number; source: string }>();
+      const trackDraftKey = (blockIndex: number, trackIndex: number) => `${blockIndex}:${trackIndex}`;
       let tabGridInstrument = alphaInstrumentSelect.value as SongInstrument;
       let tabGridBeats = initialTabGrid(alphaTexFor(tabGridInstrument)?.source, tabGridInstrument);
       const tabGridDrafts = new Map<SongInstrument, TabBeat[]>([[tabGridInstrument, tabGridBeats]]);
@@ -297,6 +333,133 @@ export function editorView(): View {
       ]);
       const tabLabelDrafts = new Map<SongInstrument, string>([[tabGridInstrument, gridLabel.value]]);
       const tabStaffDrafts = new Map<SongInstrument, boolean>([[tabGridInstrument, tabsOnly.checked]]);
+      const alphaTexBlocks = () => splitSegments(content.value).filter((segment) => segment.type === 'alphatex');
+      const commitAlphaTexTrackDrafts = (notify = true) => {
+        let updatedContent = content.value;
+        for (const draft of alphaTexTrackDrafts.values()) {
+          const blocks = splitSegments(updatedContent).filter((segment) => segment.type === 'alphatex');
+          const block = blocks[draft.blockIndex];
+          if (!block) {
+            toast('A track score changed before its notation edits were applied', 'error');
+            return false;
+          }
+          const originalTracks = parseAlphaTexTracks(block.source);
+          if (!originalTracks.some((track) => track.index === draft.trackIndex)) {
+            toast('A track changed before its notation edits were applied', 'error');
+            return false;
+          }
+          const updatedSource = replaceAlphaTexTrackSource(block.source, draft.trackIndex, draft.source);
+          const updatedTrackCount = parseAlphaTexTracks(updatedSource).length;
+          const nextContent = replaceAlphaTexBlockSource(updatedContent, draft.blockIndex, updatedSource);
+          const updatedBlockCount = splitSegments(nextContent).filter((segment) => segment.type === 'alphatex').length;
+          if (updatedTrackCount !== originalTracks.length || updatedBlockCount !== blocks.length) {
+            toast('Track notation edits cannot add or remove track directives', 'error');
+            return false;
+          }
+          updatedContent = nextContent;
+        }
+        const changed = updatedContent !== content.value;
+        content.value = updatedContent;
+        alphaTexTrackDrafts.clear();
+        $$('[data-alpha-track-source-state]', alphaTrackManager).forEach((state) => (state.textContent = ''));
+        if (changed) {
+          content.dispatchEvent(new Event('input', { bubbles: true }));
+          if (notify) toast('Track notation updated', 'ok');
+        }
+        $('#dirty', main)!.hidden = current() === initial;
+        return true;
+      };
+      const paintAlphaTrackManager = () => {
+        const blocks = alphaTexBlocks();
+        alphaTrackManager.hidden = blocks.length === 0;
+        if (!blocks.length) {
+          alphaTexPreviewTrack = null;
+          setHTML(alphaTrackList, html`<p class="muted small">Add an alphaTex block to manage its tracks.</p>`);
+          alphaTrackCount.textContent = '';
+          return;
+        }
+
+        if (selectedAlphaTexBlock >= blocks.length) selectedAlphaTexBlock = blocks.length - 1;
+        const totalTracks = blocks.reduce((count, block) => count + parseAlphaTexTracks(block.source).length, 0);
+        alphaTrackCount.textContent = `${totalTracks} track${totalTracks === 1 ? '' : 's'}${blocks.length > 1 ? ` · ${blocks.length} scores` : ''}`;
+        alphaTrackScoreField.hidden = blocks.length < 2;
+        setHTML(alphaTrackBlockSelect, html`${blocks.map((block, index) => {
+          const tracks = parseAlphaTexTracks(block.source);
+          const label = block.label || `Score ${index + 1}`;
+          return html`<option value="${index}">${label} · ${tracks.length} track${tracks.length === 1 ? '' : 's'}</option>`;
+        })}`);
+        alphaTrackBlockSelect.value = String(selectedAlphaTexBlock);
+
+        const tracks = parseAlphaTexTracks(blocks[selectedAlphaTexBlock]!.source);
+        if (alphaTexPreviewTrack) {
+          const previewTracks = parseAlphaTexTracks(blocks[alphaTexPreviewTrack.blockIndex]?.source ?? '');
+          const isValidTrack = alphaTexPreviewTrack.trackIndex === 'all'
+            || previewTracks.some((track) => track.index === alphaTexPreviewTrack!.trackIndex);
+          if (alphaTexPreviewTrack.blockIndex >= blocks.length || !isValidTrack) alphaTexPreviewTrack = null;
+        }
+        if (!alphaTexPreviewTrack && tracks.length) {
+          alphaTexPreviewTrack = { blockIndex: selectedAlphaTexBlock, trackIndex: tracks[0]!.index };
+        }
+        const previewIndex = alphaTexPreviewTrack?.blockIndex === selectedAlphaTexBlock
+          ? alphaTexPreviewTrack.trackIndex
+          : null;
+        setHTML(alphaTrackList, tracks.length
+          ? html`
+            <div class="alpha-track-list-head">
+              <span class="muted small">${tracks.length} track${tracks.length === 1 ? '' : 's'} in this score</span>
+              ${tracks.length > 1 ? html`<button type="button" class="btn btn-ghost btn-sm" data-act="preview-all-alpha-tracks"
+                aria-pressed="${previewIndex === 'all'}">Preview all</button>` : ''}
+            </div>
+            <div class="alpha-track-rows">
+              ${tracks.map((track) => {
+                const key = trackDraftKey(selectedAlphaTexBlock, track.index);
+                const hasDraft = alphaTexTrackDrafts.has(key);
+                return html`
+                  <article class="alpha-track-row">
+                    <span class="alpha-track-number">Track ${String(track.index + 1).padStart(2, '0')}</span>
+                    <label class="field alpha-track-name-field">
+                      <span class="sr-only">Track ${track.index + 1} name</span>
+                      <input data-alpha-track-name data-track-index="${track.index}" value="${track.name}"
+                        maxlength="80" aria-label="Track ${track.index + 1} name" />
+                    </label>
+                    <div class="alpha-track-actions">
+                      <button type="button" class="btn btn-ghost btn-sm" data-act="preview-alpha-track"
+                        data-track-index="${track.index}" aria-pressed="${previewIndex === track.index}">Preview</button>
+                      <button type="button" class="btn btn-ghost btn-sm" data-act="remove-alpha-track"
+                        data-track-index="${track.index}" aria-label="Remove ${track.name} track" title="Remove track"
+                        ${tracks.length <= 1 ? 'disabled' : ''}>Remove</button>
+                    </div>
+                    <details class="alpha-track-source" data-alpha-track-source data-block-index="${selectedAlphaTexBlock}"
+                      data-track-index="${track.index}">
+                      <summary>Edit notation <span class="alpha-track-draft-state" data-alpha-track-source-state>${hasDraft ? 'Unsaved edits' : ''}</span></summary>
+                      <div class="alpha-track-source-body" data-alpha-track-source-body></div>
+                    </details>
+                  </article>`;
+              })}
+            </div>`
+          : html`<p class="alpha-track-empty muted small">No named tracks found in this score. Add a track below or edit the AlphaTex source.</p>`);
+        $$('[data-alpha-track-source]', alphaTrackList).forEach((element) => {
+          const details = element as HTMLDetailsElement;
+          details.addEventListener('toggle', () => {
+            if (!details.open || details.dataset.loaded) return;
+            const blockIndex = Number(details.dataset.blockIndex);
+            const trackIndex = Number(details.dataset.trackIndex);
+            const block = alphaTexBlocks()[blockIndex];
+            const track = block && parseAlphaTexTracks(block.source).find((entry) => entry.index === trackIndex);
+            if (!block || !track) return;
+            const draft = alphaTexTrackDrafts.get(trackDraftKey(blockIndex, trackIndex));
+            setHTML($('[data-alpha-track-source-body]', details)!, html`
+              <label class="field"><span>Track notation source</span>
+                <textarea data-alpha-track-source-input rows="8" spellcheck="false">${draft?.source
+                  ?? block.source.slice(track.bodyStart, track.bodyEnd)}</textarea>
+              </label>
+              <div class="alpha-track-source-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-act="apply-alpha-track-source">Apply track edits</button>
+              </div>`);
+            details.dataset.loaded = 'true';
+          });
+        });
+      };
       const paintTabGrid = () => {
         setHTML(tabGrid, tabGridMarkup(tabGridBeats, tabGridInstrument));
         $('[data-tab-beat="add"]', main)!.toggleAttribute('disabled', tabGridBeats.length >= MAX_TAB_BEATS);
@@ -334,6 +497,7 @@ export function editorView(): View {
       current = () => JSON.stringify({
         ...collect(),
         status: undefined,
+        alphaTexTrackDrafts: [...alphaTexTrackDrafts],
         visualTabGrid: {
           instrument: tabGridInstrument,
           beats: tabGridBeats,
@@ -353,10 +517,16 @@ export function editorView(): View {
         const data = collect();
         $('#pv-title', main)!.textContent = data.title || 'Untitled';
         $('#pv-artist', main)!.textContent = data.artist ?? '';
+        paintAlphaTrackManager();
         preview?.destroy();
         preview = mountSheet($('#preview', main)!, data.content ?? '', data.content_format ?? 'chordpro', {
           player: false,
           instrument: data.instrument,
+          ...(alphaTexPreviewTrack ? { alphaTexTrack: alphaTexPreviewTrack } : {}),
+          onAlphaTexTrackChange: (blockIndex, trackIndex) => {
+            alphaTexPreviewTrack = { blockIndex, trackIndex };
+            paintAlphaTrackManager();
+          },
         });
         $('#preview-errors', main)!.textContent = preview.errors.length ? `⚠ ${preview.errors.length} parse error(s)` : '';
         const slugPreview = slugify(data.slug || `${data.title}${data.artist ? ` ${data.artist}` : ''}`);
@@ -367,6 +537,59 @@ export function editorView(): View {
       const paintSoon = debounce(paint, 350);
       form.addEventListener('input', paintSoon);
       form.addEventListener('change', paintSoon);
+      alphaTrackManager.addEventListener('input', (event) => {
+        const target = event.target as HTMLElement;
+        const sourceInput = target.closest<HTMLTextAreaElement>('[data-alpha-track-source-input]');
+        if (sourceInput) {
+          event.stopPropagation();
+          const details = sourceInput.closest<HTMLElement>('[data-alpha-track-source]');
+          const blockIndex = Number(details?.dataset.blockIndex);
+          const trackIndex = Number(details?.dataset.trackIndex);
+          alphaTexTrackDrafts.set(trackDraftKey(blockIndex, trackIndex), {
+            blockIndex,
+            trackIndex,
+            source: sourceInput.value,
+          });
+          $('[data-alpha-track-source-state]', details!)!.textContent = 'Unsaved edits';
+          $('#dirty', main)!.hidden = current() === initial;
+          return;
+        }
+        if (target.closest('[data-alpha-track-name], [data-alpha-track-new-name]')) {
+          event.stopPropagation();
+        }
+      });
+      alphaTrackManager.addEventListener('change', (event) => {
+        const target = event.target as HTMLElement;
+        if (target.closest('[data-alpha-track-source-input]')) {
+          event.stopPropagation();
+          return;
+        }
+        if (target.matches('[data-alpha-track-new-instrument]')) {
+          event.stopPropagation();
+          return;
+        }
+        if (target.matches('[data-alpha-track-block]')) {
+          event.stopPropagation();
+          if (!commitAlphaTexTrackDrafts()) {
+            alphaTrackBlockSelect.value = String(selectedAlphaTexBlock);
+            return;
+          }
+          selectedAlphaTexBlock = Number(alphaTrackBlockSelect.value);
+          paintAlphaTrackManager();
+          return;
+        }
+        const nameInput = target.closest<HTMLInputElement>('[data-alpha-track-name]');
+        if (!nameInput) return;
+        event.stopPropagation();
+        if (!commitAlphaTexTrackDrafts()) return;
+        const block = alphaTexBlocks()[selectedAlphaTexBlock];
+        if (!block) return;
+        const updatedSource = renameAlphaTexTrack(block.source, Number(nameInput.dataset.trackIndex), nameInput.value);
+        if (updatedSource === block.source) return;
+        content.value = replaceAlphaTexBlockSource(content.value, selectedAlphaTexBlock, updatedSource);
+        content.dispatchEvent(new Event('input', { bubbles: true }));
+        toast('AlphaTex track renamed', 'ok');
+      });
       paint();
 
       f('artist_id').addEventListener('change', () => {
@@ -457,6 +680,76 @@ export function editorView(): View {
           paintSoon();
           return;
         }
+        if (t.closest('[data-act="preview-alpha-track"]')) {
+          if (!commitAlphaTexTrackDrafts()) return;
+          const trackButton = t.closest<HTMLButtonElement>('[data-act="preview-alpha-track"]')!;
+          alphaTexPreviewTrack = {
+            blockIndex: selectedAlphaTexBlock,
+            trackIndex: Number(trackButton.dataset.trackIndex),
+          };
+          paint();
+          return;
+        }
+        if (t.closest('[data-act="preview-all-alpha-tracks"]')) {
+          if (!commitAlphaTexTrackDrafts()) return;
+          alphaTexPreviewTrack = { blockIndex: selectedAlphaTexBlock, trackIndex: 'all' };
+          paint();
+          return;
+        }
+        if (t.closest('[data-act="apply-alpha-track-source"]')) {
+          if (!commitAlphaTexTrackDrafts()) return;
+          return;
+        }
+        if (t.closest('[data-act="add-alpha-track"]')) {
+          if (!commitAlphaTexTrackDrafts()) return;
+          const block = alphaTexBlocks()[selectedAlphaTexBlock];
+          if (!block) {
+            toast('Add an AlphaTex score before adding tracks', 'error');
+            return;
+          }
+          if (!alphaTrackNewName.value.trim()) {
+            toast('Enter a name for the new track', 'error');
+            alphaTrackNewName.focus();
+            return;
+          }
+          const trackIndex = parseAlphaTexTracks(block.source).length;
+          const updatedSource = appendAlphaTexTrack(
+            block.source,
+            alphaTrackNewName.value,
+            alphaTrackNewInstrument.value as SongInstrument,
+          );
+          content.value = replaceAlphaTexBlockSource(content.value, selectedAlphaTexBlock, updatedSource);
+          alphaTrackNewName.value = '';
+          alphaTexPreviewTrack = { blockIndex: selectedAlphaTexBlock, trackIndex };
+          content.dispatchEvent(new Event('input', { bubbles: true }));
+          toast('AlphaTex track added', 'ok');
+          return;
+        }
+        if (t.closest('[data-act="remove-alpha-track"]')) {
+          if (!commitAlphaTexTrackDrafts()) return;
+          const removeButton = t.closest<HTMLButtonElement>('[data-act="remove-alpha-track"]')!;
+          const block = alphaTexBlocks()[selectedAlphaTexBlock];
+          const trackIndex = Number(removeButton.dataset.trackIndex);
+          const track = block && parseAlphaTexTracks(block.source).find((entry) => entry.index === trackIndex);
+          if (!block || !track || removeButton.disabled) return;
+          if (!(await confirmDialog({
+            title: 'Remove AlphaTex track?',
+            message: `“${track.name}” and its notation will be removed from this score.`,
+            confirm: 'Remove track',
+            danger: true,
+          }))) return;
+          const updatedSource = removeAlphaTexTrack(block.source, trackIndex);
+          content.value = replaceAlphaTexBlockSource(content.value, selectedAlphaTexBlock, updatedSource);
+          if (alphaTexPreviewTrack?.blockIndex === selectedAlphaTexBlock) {
+            if (alphaTexPreviewTrack.trackIndex === trackIndex) alphaTexPreviewTrack = null;
+            else if (typeof alphaTexPreviewTrack.trackIndex === 'number' && alphaTexPreviewTrack.trackIndex > trackIndex) {
+              alphaTexPreviewTrack.trackIndex--;
+            }
+          }
+          content.dispatchEvent(new Event('input', { bubbles: true }));
+          toast('AlphaTex track removed', 'ok');
+          return;
+        }
         if (t.closest('[data-act="apply-tab-grid"]')) {
           try {
             const tempoValue = f('tempo').value;
@@ -483,6 +776,7 @@ export function editorView(): View {
         }
         const pane = t.closest<HTMLElement>('[data-pane]');
         if (pane) {
+          if (pane.dataset.pane === 'preview' && !commitAlphaTexTrackDrafts()) return;
           $$('[data-pane]', main).forEach((b) => b.classList.toggle('is-on', b === pane));
           $('.editor-grid', main)!.dataset.paneActive = pane.dataset.pane!;
           if (pane.dataset.pane === 'preview') paint();

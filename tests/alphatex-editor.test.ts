@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendAlphaTexTrack,
   extractAlphaTexLyrics,
   hasTabsOnlyAlphaTex,
   initialTabGrid,
+  parseAlphaTexTracks,
   parseAlphaTexTab,
+  removeAlphaTexTrack,
+  replaceAlphaTexBlockSource,
+  replaceAlphaTexTrackSource,
+  renameAlphaTexTrack,
   renameAlphaTexBlock,
   setAlphaTexStaffMode,
   tabGridToAlphaTex,
@@ -121,5 +127,59 @@ describe('alphaTex visual editor', () => {
     expect(updated).toContain(imported);
     expect(updated).toContain('{start_of_alphatex: Guitar: Editable tab}');
     expect(updated.match(/\\track\b/gi)).toHaveLength(3);
+  });
+
+  it('manages named tracks in both Guitar Pro and plain alphaTex syntax', () => {
+    const source = [
+      '\\lyrics "literal \\\\track text"',
+      '\\title "Song"',
+      '.',
+      '\\track ("Lead Guitar" "s.guit.") {',
+      '\\staff {tabs}',
+      ':4 0.1',
+      '}',
+      '\\track "Bass"',
+      '\\staff {tabs}',
+      ':4 2.1',
+    ].join('\n');
+
+    expect(parseAlphaTexTracks(source).map((track) => track.name)).toEqual(['Lead Guitar', 'Bass']);
+    expect(renameAlphaTexTrack(source, 0, 'Lead "A"')).toContain('\\track ("Lead \\"A\\"" "s.guit.") {');
+    const editedLead = replaceAlphaTexTrackSource(source, 0, '\n\\staff {tabs}\n:4 3.1\n');
+    expect(editedLead).toContain('\\track ("Lead Guitar" "s.guit.") {\n\\staff {tabs}\n:4 3.1\n}');
+    expect(parseAlphaTexTracks(editedLead).map((track) => track.name)).toEqual(['Lead Guitar', 'Bass']);
+    const editedBass = replaceAlphaTexTrackSource(source, 1, '\\staff {tabs}\n:4 5.1');
+    expect(editedBass).toContain('\\track "Bass"\n\\staff {tabs}\n:4 5.1');
+
+    const withoutLead = removeAlphaTexTrack(source, 0);
+    expect(withoutLead).toContain('\\title "Song"');
+    expect(withoutLead).not.toContain('Lead Guitar');
+    expect(parseAlphaTexTracks(withoutLead).map((track) => track.name)).toEqual(['Bass']);
+    expect(parseAlphaTexTracks(removeAlphaTexTrack(source, 1)).map((track) => track.name)).toEqual(['Lead Guitar']);
+  });
+
+  it('adds instrument-tuned tracks and replaces only the selected alphaTex block', () => {
+    const content = [
+      '[G]Verse',
+      '{start_of_alphatex: Imported}',
+      '\\track "Lead"',
+      ':4 0.1',
+      '{end_of_alphatex}',
+      '{start_of_alphatex: Outro}',
+      '\\track "Outro"',
+      ':4 2.1',
+      '{end_of_alphatex}',
+    ].join('\n');
+    const firstBlock = '\\track "Lead"\n:4 0.1';
+    const appended = appendAlphaTexTrack(firstBlock, 'Ukulele', 'ukulele');
+    expect(appended).toContain('\\tuning (A4 E4 C4 G4)');
+    expect(appended).toContain(':4 r');
+
+    const updated = replaceAlphaTexBlockSource(content, 0, appended);
+    expect(updated).toContain('{start_of_alphatex: Imported}\n\\track "Lead"');
+    expect(updated).toContain('\\track "Ukulele"');
+    expect(updated).toContain('{start_of_alphatex: Outro}\n\\track "Outro"');
+    expect(parseAlphaTexTracks(updated.split('{start_of_alphatex: Outro}')[0]!).map((track) => track.name))
+      .toEqual(['Lead', 'Ukulele']);
   });
 });

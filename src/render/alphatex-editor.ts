@@ -6,9 +6,156 @@ export interface TabBeat {
   frets: string[];
 }
 
+export interface AlphaTexTrack {
+  index: number;
+  name: string;
+  start: number;
+  end: number;
+  nameStart: number;
+  nameEnd: number;
+  bodyStart: number;
+  bodyEnd: number;
+}
+
 export const MAX_TAB_BEATS = 16;
 const DEFAULT_BEATS = 8;
 const DURATIONS = [1, 2, 4, 8, 16, 32];
+const TRACK_DIRECTIVE = /\\track\b\s*(\(\s*)?("(?:\\.|[^"\\])*")/gi;
+
+function trackDeclarations(source: string): RegExpExecArray[] {
+  const declarations: RegExpExecArray[] = [];
+  let quoted = false;
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index]!;
+    if (quoted) {
+      if (char === '\\') index++;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') {
+      quoted = true;
+      continue;
+    }
+    if (!source.startsWith('\\track', index) || /[A-Za-z0-9_]/.test(source[index + 6] ?? '')) continue;
+    TRACK_DIRECTIVE.lastIndex = index;
+    const match = TRACK_DIRECTIVE.exec(source);
+    if (match) {
+      declarations.push(match);
+      index = TRACK_DIRECTIVE.lastIndex - 1;
+    }
+  }
+  return declarations;
+}
+
+function matchingBrace(source: string, openingBrace: number): number {
+  let depth = 0;
+  let quoted = false;
+  for (let index = openingBrace; index < source.length; index++) {
+    const char = source[index]!;
+    if (quoted) {
+      if (char === '\\') index++;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === '{') depth++;
+    else if (char === '}' && --depth === 0) return index + 1;
+  }
+  return source.length;
+}
+
+function alphaTexTrackRanges(source: string): AlphaTexTrack[] {
+  const declarations = trackDeclarations(source);
+  return declarations.map((match, index) => {
+    const start = match.index ?? 0;
+    const quotedName = match[2] ?? '';
+    const nameStart = start + match[0].lastIndexOf(quotedName);
+    const nameEnd = nameStart + quotedName.length;
+    let cursor = start + match[0].length;
+
+    if (match[1]) {
+      let quoted = false;
+      for (; cursor < source.length; cursor++) {
+        const char = source[cursor]!;
+        if (quoted) {
+          if (char === '\\') cursor++;
+          else if (char === '"') quoted = false;
+        } else if (char === '"') {
+          quoted = true;
+        } else if (char === ')') {
+          cursor++;
+          break;
+        }
+      }
+    }
+
+    while (/\s/.test(source[cursor] ?? '')) cursor++;
+    const nextStart = declarations[index + 1]?.index ?? source.length;
+    const openingBrace = source[cursor] === '{' ? cursor : -1;
+    const bodyStart = openingBrace >= 0 ? openingBrace + 1 : cursor;
+    const braceEnd = openingBrace >= 0 ? matchingBrace(source, openingBrace) : null;
+    const end = braceEnd === null ? nextStart : Math.min(braceEnd, nextStart);
+    const bodyEnd = braceEnd === null || end < braceEnd ? end : braceEnd - 1;
+    const name = quotedName.slice(1, -1).replace(/\\(["\\])/g, '$1');
+    return { index, name, start, end, nameStart, nameEnd, bodyStart, bodyEnd };
+  });
+}
+
+export function parseAlphaTexTracks(source: string): AlphaTexTrack[] {
+  return alphaTexTrackRanges(source);
+}
+
+function safeTrackName(name: string, fallback = 'Track'): string {
+  return name.trim().replace(/[\r\n]+/g, ' ').slice(0, 80) || fallback;
+}
+
+function escapeAlphaTexString(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+export function renameAlphaTexTrack(source: string, trackIndex: number, name: string): string {
+  const track = alphaTexTrackRanges(source).find((entry) => entry.index === trackIndex);
+  if (!track) return source;
+  const quotedName = `"${escapeAlphaTexString(safeTrackName(name, track.name || `Track ${trackIndex + 1}`))}"`;
+  return `${source.slice(0, track.nameStart)}${quotedName}${source.slice(track.nameEnd)}`;
+}
+
+export function replaceAlphaTexTrackSource(source: string, trackIndex: number, trackSource: string): string {
+  const track = alphaTexTrackRanges(source).find((entry) => entry.index === trackIndex);
+  if (!track) return source;
+  const normalized = trackSource.replace(/\r\n?/g, '\n');
+  return `${source.slice(0, track.bodyStart)}${normalized}${source.slice(track.bodyEnd)}`;
+}
+
+export function removeAlphaTexTrack(source: string, trackIndex: number): string {
+  const track = alphaTexTrackRanges(source).find((entry) => entry.index === trackIndex);
+  if (!track) return source;
+  const before = source.slice(0, track.start).trimEnd();
+  const after = source.slice(track.end).trimStart();
+  return [before, after].filter(Boolean).join('\n\n');
+}
+
+export function appendAlphaTexTrack(source: string, name: string, instrument: SongInstrument): string {
+  const trackName = escapeAlphaTexString(safeTrackName(name, 'New track'));
+  const tuning = instrument === 'ukulele' ? 'A4 E4 C4 G4' : 'E4 B3 G3 D3 A2 E2';
+  const track = [
+    `\\track "${trackName}"`,
+    '\\staff {score tabs}',
+    `\\tuning (${tuning})`,
+    ':4 r',
+  ].join('\n');
+  return `${source.trimEnd()}${source.trim() ? '\n\n' : ''}${track}\n`;
+}
+
+export function replaceAlphaTexBlockSource(content: string, blockIndex: number, source: string): string {
+  const expression = /(\{\s*start_of_alphatex(?:\s*:\s*[^}]*)?\s*\})([\s\S]*?)(\{\s*end_of_alphatex\s*\})/gi;
+  const matches = [...content.matchAll(expression)];
+  const selected = matches[blockIndex];
+  if (!selected || selected.index === undefined) return content;
+  const body = source.trim();
+  const replacement = `${selected[1]}\n${body}${body ? '\n' : ''}${selected[3]}`;
+  return `${content.slice(0, selected.index)}${replacement}${content.slice(selected.index + selected[0].length)}`;
+}
 
 export function tabStringNames(instrument: SongInstrument): string[] {
   return instrument === 'ukulele' ? ['A', 'E', 'C', 'G'] : ['e', 'B', 'G', 'D', 'A', 'E'];

@@ -19,8 +19,31 @@ export function alphaTexLabelInstrument(label: string): SongInstrument | null {
   return namedInstrument === 'guitar' || namedInstrument === 'ukulele' ? namedInstrument : null;
 }
 
+function alphaTexTrackNames(source: string): string[] {
+  const names: string[] = [];
+  let quoted = false;
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index]!;
+    if (quoted) {
+      if (char === '\\') index++;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') {
+      quoted = true;
+      continue;
+    }
+    if (!source.startsWith('\\track', index) || /[A-Za-z0-9_]/.test(source[index + 6] ?? '')) continue;
+    const match = /\\track\b\s*(?:\(\s*)?"((?:\\.|[^"\\])*)"/i.exec(source.slice(index));
+    if (!match) continue;
+    names.push((match[1] ?? '').replace(/\\(["\\])/g, '$1'));
+    index += match[0].length - 1;
+  }
+  return names;
+}
+
 export function alphaTexTrackCount(source: string): number {
-  return source.match(/\\track\b/gi)?.length ?? 0;
+  return alphaTexTrackNames(source).length;
 }
 
 export function alphaTexInstrument(
@@ -30,7 +53,7 @@ export function alphaTexInstrument(
 ): SongInstrument {
   const namedInstrument = alphaTexLabelInstrument(label);
   if (namedInstrument) return namedInstrument;
-  const trackName = /\\track\s*(?:\(\s*)?"([^"]*)"/i.exec(source)?.[1] ?? '';
+  const trackName = alphaTexTrackNames(source)[0] ?? '';
   if (/ukulele/i.test(trackName)) return 'ukulele';
   if (/guitar/i.test(trackName)) return 'guitar';
   if (/\b(?:bass|drums?|vocals?|piano|keyboard)\b/i.test(trackName)) return fallback;

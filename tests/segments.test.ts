@@ -42,5 +42,6 @@ describe('splitSegments', () => {
     expect(alphaTexInstrument('\\tuning (A4 E4 C4 G4)\n:4 0.1', 'Intro')).toBe('ukulele');
     expect(alphaTexInstrument(':4 0.1', 'Intro', 'ukulele')).toBe('ukulele');
     expect(alphaTexTrackCount('\\track "Guitar"\n:4 0.1\n\\track "Bass"\n:4 0.1')).toBe(2);
+    expect(alphaTexTrackCount('\\lyrics "literal \\\\track text"\n\\track "Bass"')).toBe(1);
   });
 });

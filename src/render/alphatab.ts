@@ -80,7 +80,15 @@ export interface TabInstance {
  * Renders one alphaTex block. `figure` is the placeholder produced by renderSheet()
  * (contains .alphatex-target and .alphatex-toolbar).
  */
-export async function renderAlphaTex(figure: HTMLElement, source: string, opts: { player: boolean }): Promise<TabInstance> {
+export async function renderAlphaTex(
+  figure: HTMLElement,
+  source: string,
+  opts: {
+    player: boolean;
+    initialTrackIndex?: number | 'all';
+    onTrackChange?: (trackIndex: number | 'all') => void;
+  },
+): Promise<TabInstance> {
   const target = figure.querySelector<HTMLElement>('.alphatex-target')!;
   const toolbar = figure.querySelector<HTMLElement>('.alphatex-toolbar')!;
   const at = await loadAlphaTab();
@@ -190,7 +198,10 @@ export async function renderAlphaTex(figure: HTMLElement, source: string, opts: 
     select.setAttribute('aria-label', 'Choose tablature track');
     select.add(new Option('All tracks', 'all'));
     score.tracks.forEach((track) => select.add(new Option(track.name || `Track ${track.index + 1}`, String(track.index))));
-    select.value = String(score.tracks[0]!.index);
+    const selectedTrack = typeof opts.initialTrackIndex === 'number'
+      ? score.tracks[opts.initialTrackIndex] ?? score.tracks[0]!
+      : score.tracks[0]!;
+    select.value = opts.initialTrackIndex === 'all' ? 'all' : String(selectedTrack.index);
     select.addEventListener('change', () => {
       if (opts.player) {
         api.stop();
@@ -201,12 +212,20 @@ export async function renderAlphaTex(figure: HTMLElement, source: string, opts: 
         : score.tracks.filter((track) => track.index === Number(select.value));
       if (opts.player && tracks.length === 1) api.changeTrackSolo(tracks, true);
       api.renderTracks(tracks);
+      const selectedIndex = select.value === 'all'
+        ? 'all'
+        : score.tracks.findIndex((track) => track.index === Number(select.value));
+      if (selectedIndex !== -1) opts.onTrackChange?.(selectedIndex);
     });
     label.append(labelText, select);
     toolbar.prepend(label);
     if (opts.player) {
       api.changeTrackSolo(score.tracks, false);
-      api.changeTrackSolo([score.tracks[0]!], true);
+      if (opts.initialTrackIndex !== 'all') api.changeTrackSolo([selectedTrack], true);
+    }
+    if (opts.initialTrackIndex !== undefined) {
+      api.renderTracks(opts.initialTrackIndex === 'all' ? score.tracks : [selectedTrack]);
+      opts.onTrackChange?.(opts.initialTrackIndex);
     }
   });
 
