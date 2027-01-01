@@ -55,8 +55,9 @@ export function renderSheet(
     }
     if (seg.type === 'alphatex') {
       const alphaInstrument = alphaTexInstrument(seg.source, seg.label, instrument);
+      const label = seg.label.replace(/^(?:guitar|ukulele)\s*:\s*/i, '');
       return `<figure class="tab-block alphatex-block" data-alphatex-index="${alphaIndex++}" data-alphatex-instrument="${alphaInstrument}">${
-        seg.label ? `<figcaption>${esc(seg.label)}</figcaption>` : ''
+        label ? `<figcaption>${esc(label)}</figcaption>` : ''
       }<div class="alphatex-toolbar"></div><div class="alphatex-target"><div class="alphatex-loading">Loading tablature…</div></div></figure>`;
     }
     const chunks: { bar: number | null; source: string }[] = [];

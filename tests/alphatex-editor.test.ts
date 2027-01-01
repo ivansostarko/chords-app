@@ -4,6 +4,7 @@ import {
   hasTabsOnlyAlphaTex,
   initialTabGrid,
   parseAlphaTexTab,
+  renameAlphaTexBlock,
   setAlphaTexStaffMode,
   tabGridToAlphaTex,
   upsertAlphaTexBlock,
@@ -90,5 +91,35 @@ describe('alphaTex visual editor', () => {
     expect(setAlphaTexStaffMode(updated, true, 'ukulele')).toContain(
       'Ukulele: Riff}\n\\staff {tabs}\n\\tuning (A4 E4 C4 G4)\nnew-uke-notes',
     );
+  });
+
+  it('renames the selected tab label without changing its alphaTex body', () => {
+    const content = [
+      '{start_of_alphatex: Imported}',
+      '\\track ("Lead Guitar" "s.guit.") {',
+      '\\staff {tabs}',
+      ':4 0.1',
+      '}',
+      '{end_of_alphatex}',
+    ].join('\n');
+
+    const renamed = renameAlphaTexBlock(content, 'New label', 'guitar');
+    expect(renamed).toContain('{start_of_alphatex: Guitar: New label}');
+    expect(renamed).toContain('\\track ("Lead Guitar" "s.guit.") {\n\\staff {tabs}\n:4 0.1\n}');
+  });
+
+  it('preserves imported multi-track alphaTex when adding an editable instrument tab', () => {
+    const imported = [
+      '{start_of_alphatex: Imported score}',
+      '\\track ("Lead Guitar" "s.guit.") { :4 0.1 }',
+      '\\track ("Bass" "s.bass.") { :4 0.1 }',
+      '{end_of_alphatex}',
+    ].join('\n');
+
+    const updated = upsertAlphaTexBlock(imported, '\\track "Guitar"\n:4 1.1', 'Editable tab', 'guitar');
+
+    expect(updated).toContain(imported);
+    expect(updated).toContain('{start_of_alphatex: Guitar: Editable tab}');
+    expect(updated.match(/\\track\b/gi)).toHaveLength(3);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alphaTexInstrument, splitSegments } from '../src/render/segments';
+import { alphaTexInstrument, alphaTexTrackCount, splitSegments } from '../src/render/segments';
 
 describe('splitSegments', () => {
   it('returns one text segment for plain ChordPro', () => {
@@ -38,7 +38,9 @@ describe('splitSegments', () => {
   it('identifies instrument-specific alphaTex blocks from their label, track, or tuning', () => {
     expect(alphaTexInstrument(':4 0.1', 'Ukulele: Intro')).toBe('ukulele');
     expect(alphaTexInstrument('\\track "Ukulele"\n:4 0.1', 'Intro')).toBe('ukulele');
+    expect(alphaTexInstrument('\\track ("Lead Guitar" "s.guit.") { :4 0.1 }', 'Intro')).toBe('guitar');
     expect(alphaTexInstrument('\\tuning (A4 E4 C4 G4)\n:4 0.1', 'Intro')).toBe('ukulele');
     expect(alphaTexInstrument(':4 0.1', 'Intro', 'ukulele')).toBe('ukulele');
+    expect(alphaTexTrackCount('\\track "Guitar"\n:4 0.1\n\\track "Bass"\n:4 0.1')).toBe(2);
   });
 });

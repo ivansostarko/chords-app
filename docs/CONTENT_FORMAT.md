@@ -148,7 +148,7 @@ Full reference: <https://alphatab.net/docs/alphatex/introduction>. alphaTex bloc
 
 In the admin song editor, expand **Visual alphaTex tablature editor** to enter fret numbers by string and beat. Choose a note duration for each beat, optionally enter lyrics aligned to successive beats, and select **Convert grid to alphaTex**; this replaces the matching instrument's alphaTex block or adds one while preserving other song content. Existing alphaTex note events, chords and lyrics are loaded into the editor when they use standard syntax. Choose **Tablature only** to hide standard notation; this writes `\staff {tabs}` into alphaTex while keeping the notes available as tablature.
 
-The visual editor can maintain separate Guitar and Ukulele alphaTex blocks in the same song. It labels new blocks with the instrument (for example, `{start_of_alphatex: Ukulele: Intro}`), and identifies older blocks from their tuning or track when possible. When both instruments are present, the song page provides a selector to switch between their tablatures. Other song content remains shared.
+The visual editor can maintain separate Guitar and Ukulele alphaTex blocks in the same song. It labels new blocks with the instrument (for example, `{start_of_alphatex: Ukulele: Intro}`), and identifies older blocks from their tuning or track when possible. Label edits are saved to the content as you type. When an alphaTex block contains multiple tracks, the song page provides a track selector to show and play one track on its own, or show/play all tracks together. Converting the visual grid preserves imported multi-track blocks and adds a separate editable instrument tab.
 
 ## Metadata fields
 

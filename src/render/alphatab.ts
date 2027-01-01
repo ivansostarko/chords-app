@@ -178,6 +178,38 @@ export async function renderAlphaTex(figure: HTMLElement, source: string, opts: 
     stop.addEventListener('click', () => api.stop());
   }
 
+  let trackSelectorAdded = false;
+  api.scoreLoaded.on((score) => {
+    if (trackSelectorAdded || score.tracks.length < 2) return;
+    trackSelectorAdded = true;
+    const label = document.createElement('label');
+    label.className = 'at-track';
+    const labelText = document.createElement('span');
+    labelText.textContent = 'Track';
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Choose tablature track');
+    select.add(new Option('All tracks', 'all'));
+    score.tracks.forEach((track) => select.add(new Option(track.name || `Track ${track.index + 1}`, String(track.index))));
+    select.value = String(score.tracks[0]!.index);
+    select.addEventListener('change', () => {
+      if (opts.player) {
+        api.stop();
+        api.changeTrackSolo(score.tracks, false);
+      }
+      const tracks = select.value === 'all'
+        ? score.tracks
+        : score.tracks.filter((track) => track.index === Number(select.value));
+      if (opts.player && tracks.length === 1) api.changeTrackSolo(tracks, true);
+      api.renderTracks(tracks);
+    });
+    label.append(labelText, select);
+    toolbar.prepend(label);
+    if (opts.player) {
+      api.changeTrackSolo(score.tracks, false);
+      api.changeTrackSolo([score.tracks[0]!], true);
+    }
+  });
+
   try {
     api.tex(source);
     await rendered;

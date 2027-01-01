@@ -14,14 +14,26 @@ export type Segment =
   | { type: 'tab'; label: string; source: string }
   | { type: 'alphatex'; label: string; source: string };
 
+export function alphaTexLabelInstrument(label: string): SongInstrument | null {
+  const namedInstrument = /^(guitar|ukulele)\s*(?::|-|\|)\s*/i.exec(label)?.[1]?.toLowerCase();
+  return namedInstrument === 'guitar' || namedInstrument === 'ukulele' ? namedInstrument : null;
+}
+
+export function alphaTexTrackCount(source: string): number {
+  return source.match(/\\track\b/gi)?.length ?? 0;
+}
+
 export function alphaTexInstrument(
   source: string,
   label: string,
   fallback: SongInstrument = 'guitar',
 ): SongInstrument {
-  const namedInstrument = /^(guitar|ukulele)\s*(?::|-|\|)\s*/i.exec(label)?.[1]?.toLowerCase();
-  if (namedInstrument === 'guitar' || namedInstrument === 'ukulele') return namedInstrument;
-  if (/\\track\s+"[^"]*ukulele[^"]*"/i.test(source)) return 'ukulele';
+  const namedInstrument = alphaTexLabelInstrument(label);
+  if (namedInstrument) return namedInstrument;
+  const trackName = /\\track\s*(?:\(\s*)?"([^"]*)"/i.exec(source)?.[1] ?? '';
+  if (/ukulele/i.test(trackName)) return 'ukulele';
+  if (/guitar/i.test(trackName)) return 'guitar';
+  if (/\b(?:bass|drums?|vocals?|piano|keyboard)\b/i.test(trackName)) return fallback;
   const tuning = /\\tuning\s*\(([^)]*)\)/i.exec(source)?.[1];
   if (tuning) {
     const stringCount = tuning.trim().split(/\s+/).length;

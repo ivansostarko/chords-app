@@ -7,6 +7,7 @@ import {
   extractAlphaTexLyrics,
   initialTabGrid,
   MAX_TAB_BEATS,
+  renameAlphaTexBlock,
   setAlphaTexStaffMode,
   tabGridToAlphaTex,
   tabStringNames,
@@ -15,7 +16,12 @@ import {
 } from '../../render/alphatex-editor';
 import { importGuitarPro } from '../../render/alphatab';
 import { mountSheet, type MountedSheet } from '../../render/mount';
-import { alphaTexInstrument, splitSegments } from '../../render/segments';
+import {
+  alphaTexInstrument,
+  alphaTexLabelInstrument,
+  alphaTexTrackCount,
+  splitSegments,
+} from '../../render/segments';
 import { navigate, type View } from '../../router';
 import { site } from '../../state';
 import { setTitle } from '../../ui/components';
@@ -97,6 +103,14 @@ const HELP = html`
     </div>
   </details>`;
 
+function alphaTexForInstrument(content: string, instrument: SongInstrument, fallback: SongInstrument) {
+  const blocks = splitSegments(content).filter((segment) => segment.type === 'alphatex');
+  return blocks.find((segment) => alphaTexLabelInstrument(segment.label) === instrument)
+    ?? blocks.find((segment) => alphaTexTrackCount(segment.source) <= 1
+      && alphaTexInstrument(segment.source, segment.label, fallback) === instrument)
+    ?? blocks.find((segment) => alphaTexInstrument(segment.source, segment.label, fallback) === instrument);
+}
+
 function editorForm(
   p: Partial<Post>,
   revisions: PostRevision[],
@@ -104,9 +118,7 @@ function editorForm(
   albums: AlbumSummary[],
 ) {
   const instrument = p.instrument ?? (/ukulele/i.test(p.tuning ?? '') ? 'ukulele' : 'guitar');
-  const alphaTex = splitSegments(p.content ?? '')
-    .filter((segment) => segment.type === 'alphatex')
-    .find((segment) => alphaTexInstrument(segment.source, segment.label, instrument) === instrument);
+  const alphaTex = alphaTexForInstrument(p.content ?? '', instrument, instrument);
   const tabGrid = initialTabGrid(alphaTex?.source, instrument);
   const tabLyrics = alphaTex ? extractAlphaTexLyrics(alphaTex.source) : '';
   const alphaLabel = alphaTex?.label.replace(/^(?:guitar|ukulele)\s*:\s*/i, '') || 'Tab';
@@ -163,7 +175,7 @@ function editorForm(
           <em class="field-error" data-for="content"></em>
           <details class="meta-box alpha-grid-editor" data-alpha-grid ${alphaTex ? 'open' : ''}>
             <summary>Visual alphaTex tablature editor</summary>
-            <p class="muted small">Edit each beat like a small tab staff. Leave a string blank to mute it; use 0 for an open string. Lyrics are aligned to successive beats; separate syllables with spaces.</p>
+            <p class="muted small">Edit each beat like a small tab staff. Leave a string blank to mute it; use 0 for an open string. Lyrics are aligned to successive beats; separate syllables with spaces. Imported multi-track scores stay intact when converting a grid; the grid adds or updates a separate instrument tab.</p>
             <label class="field alpha-grid-label"><span>Tab instrument</span><select data-alpha-instrument aria-label="Tab instrument">
               <option value="guitar" ${instrument === 'guitar' ? 'selected' : ''}>Guitar</option>
               <option value="ukulele" ${instrument === 'ukulele' ? 'selected' : ''}>Ukulele</option>
@@ -272,9 +284,7 @@ export function editorView(): View {
       const content = f('content') as unknown as HTMLTextAreaElement;
       const tabGrid = $('[data-tab-grid]', main)!;
       const songInstrument = post.instrument ?? (/ukulele/i.test(post.tuning ?? '') ? 'ukulele' : 'guitar');
-      const alphaTexFor = (instrument: SongInstrument) => splitSegments(content.value)
-        .filter((segment) => segment.type === 'alphatex')
-        .find((segment) => alphaTexInstrument(segment.source, segment.label, songInstrument) === instrument);
+      const alphaTexFor = (instrument: SongInstrument) => alphaTexForInstrument(content.value, instrument, songInstrument);
       const alphaInstrumentSelect = $('[data-alpha-instrument]', main) as HTMLSelectElement;
       const gridLabel = $('[data-grid-label]', main) as HTMLInputElement;
       const gridLyrics = $('[data-grid-lyrics]', main) as HTMLTextAreaElement;
@@ -400,6 +410,10 @@ export function editorView(): View {
         tabStaffDrafts.set(tabGridInstrument, tabsOnly.checked);
         paintTabGrid();
         paintSoon();
+      });
+      gridLabel.addEventListener('input', () => {
+        const updatedContent = renameAlphaTexBlock(content.value, gridLabel.value, tabGridInstrument, songInstrument);
+        if (updatedContent !== content.value) content.value = updatedContent;
       });
       tabGrid.addEventListener('input', (event) => {
         const input = (event.target as HTMLElement).closest<HTMLInputElement>('[data-grid-fret]');

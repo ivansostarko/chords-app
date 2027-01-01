@@ -2213,6 +2213,20 @@ body.is-admin .site-footer {
 .alphatex-toolbar:not(:empty) {
   margin-bottom: 8px;
 }
+.at-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.at-track select {
+  min-height: 32px;
+  height: 32px;
+  width: auto;
+  padding: 2px 28px 2px 8px;
+  font-size: 0.85rem;
+}
 .at-speed {
   display: inline-flex;
   gap: 6px;

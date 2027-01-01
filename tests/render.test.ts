@@ -18,7 +18,9 @@ describe('renderSheet', () => {
   });
   it('marks alphaTex blocks with their instrument for song-page switching', () => {
     const content = '{start_of_alphatex: Ukulele: Riff}\n:4 0.1\n{end_of_alphatex}';
-    expect(renderSheet(content, 'chordpro', 0, '').html).toContain('data-alphatex-instrument="ukulele"');
+    const rendered = renderSheet(content, 'chordpro', 0, '').html;
+    expect(rendered).toContain('data-alphatex-instrument="ukulele"');
+    expect(rendered).toContain('<figcaption>Riff</figcaption>');
   });
   it('renders intro blocks in the selected song format', () => {
     const r = renderSheet('{start_of_intro: Opening}\n[G]First phrase\n{end_of_intro}\n[C]Verse', 'chordpro', 0, '');
