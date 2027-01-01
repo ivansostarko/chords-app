@@ -919,6 +919,12 @@ body.is-admin .site-footer {
   color: var(--c);
   font: 700 0.95rem/1 var(--font-mono);
   border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+  overflow: hidden;
+}
+.song-swatch img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .song-main {
   flex: 1;
@@ -1206,10 +1212,26 @@ body.is-admin .site-footer {
   margin: 0;
 }
 .artist-group li {
-  padding: 3px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
 }
-.artist-group a {
+.artist-group .artist-list-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
   text-decoration: none;
+}
+.artist-song-art {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid var(--line-soft);
 }
 
 /* ---------- Albums ---------- */
@@ -2143,6 +2165,23 @@ body.is-admin .site-footer {
 }
 .alphatex-block {
   padding: 12px;
+}
+.alphatex-instrument-switch {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+.alphatex-instrument-switch label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.alphatex-instrument-switch select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 30px 4px 10px;
 }
 .song-intro {
   margin: 0 0 1.5em;
@@ -3567,6 +3606,7 @@ body.song-performance-mode {
   .song-footer,
   .practice-panel,
   .setlist-nav,
+  .alphatex-instrument-switch,
   .alphatex-toolbar,
   .toasts {
     display: none !important;

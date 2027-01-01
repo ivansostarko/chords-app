@@ -70,4 +70,25 @@ describe('alphaTex visual editor', () => {
       '{start_of_alphatex: New}\nnew\n{end_of_alphatex}',
     );
   });
+
+  it('updates only the selected instrument alphaTex block', () => {
+    const content = [
+      '{start_of_alphatex: Guitar: Intro}',
+      '\\tuning (E4 B3 G3 D3 A2 E2)',
+      'guitar-notes',
+      '{end_of_alphatex}',
+      '{start_of_alphatex: Ukulele: Intro}',
+      '\\tuning (A4 E4 C4 G4)',
+      'uke-notes',
+      '{end_of_alphatex}',
+    ].join('\n');
+
+    const updated = upsertAlphaTexBlock(content, '\\tuning (A4 E4 C4 G4)\nnew-uke-notes', 'Riff', 'ukulele');
+    expect(updated).toContain('guitar-notes');
+    expect(updated).toContain('{start_of_alphatex: Ukulele: Riff}\n\\tuning (A4 E4 C4 G4)\nnew-uke-notes');
+    expect(setAlphaTexStaffMode(updated, true, 'ukulele')).toContain('Guitar: Intro');
+    expect(setAlphaTexStaffMode(updated, true, 'ukulele')).toContain(
+      'Ukulele: Riff}\n\\staff {tabs}\n\\tuning (A4 E4 C4 G4)\nnew-uke-notes',
+    );
+  });
 });

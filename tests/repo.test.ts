@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPostById, getPostBySlug, listPosts, restoreDatabase, type DatabaseBackup } from '../server/repo';
+import { getPostById, getPostBySlug, listArtists, listPosts, restoreDatabase, type DatabaseBackup } from '../server/repo';
 
 describe('listPosts instrument filter', () => {
   it('applies the selected instrument to both count and result queries', async () => {
@@ -38,6 +38,36 @@ describe('listPosts instrument filter', () => {
     await listPosts(db, { sort: 'artist_desc', page: 1, pageSize: 25 });
 
     expect(prepared[1]).toContain('ORDER BY p.artist COLLATE NOCASE DESC');
+  });
+});
+
+describe('listArtists artwork', () => {
+  it('returns the latest published song or album artwork for each artist', async () => {
+    let sql = '';
+    const db = {
+      prepare(query: string) {
+        sql = query;
+        return {
+          all: async () => ({
+            results: [{
+              id: 1,
+              artist: 'Example',
+              image_key: '',
+              latest_song_image_key: 'covers/example.webp',
+              count: 1,
+              album_count: 1,
+            }],
+          }),
+        };
+      },
+    } as unknown as Parameters<typeof listArtists>[0];
+
+    const artists = await listArtists(db);
+
+    expect(sql).toContain("song.status = 'published'");
+    expect(sql).toContain('song.album_art_key');
+    expect(sql).toContain('album.cover_art_key');
+    expect(artists[0]?.latest_song_image_key).toBe('covers/example.webp');
   });
 });
 

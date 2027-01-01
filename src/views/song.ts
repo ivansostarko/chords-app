@@ -1,4 +1,4 @@
-import type { Post, SongComment, SongRatingSummary } from '../../shared/types';
+import type { Post, SongComment, SongInstrument, SongRatingSummary } from '../../shared/types';
 import { api, ApiError, type AccountData } from '../api';
 import { renderDiagrams } from '../render/diagrams';
 import { mountSheet, type MountedSheet } from '../render/mount';
@@ -140,6 +140,7 @@ export function songView(): View {
 
       const prefs: Prefs = { ...DEFAULT_PREFS, ...store.get<Partial<Prefs>>('songPrefs', {}) };
       let semitones = store.get<number>(`transpose:${p.slug}`, 0);
+      let selectedAlphaInstrument: SongInstrument = p.instrument;
       const isAdmin = store.get<boolean>('isAdmin', false);
       let accountData: AccountData | null = null;
       let accountChecked = false;
@@ -243,6 +244,14 @@ export function songView(): View {
             </section>
 
             <div class="container song-body">
+              <div class="alphatex-instrument-switch" data-alphatex-switch hidden>
+                <label>Tablature instrument
+                  <select data-alphatex-instrument aria-label="Choose tablature instrument">
+                    <option value="guitar">Guitar</option>
+                    <option value="ukulele">Ukulele</option>
+                  </select>
+                </label>
+              </div>
               <div class="sheet ${prefs.columns ? 'sheet--columns' : ''}" id="sheet" style="--sheet-size:${prefs.fontSize}px"></div>
               <section class="song-chord-reference" id="chord-reference" aria-labelledby="chord-reference-title" hidden>
                 <h2 id="chord-reference-title">Chords used</h2>
@@ -476,6 +485,16 @@ export function songView(): View {
       const chordReferenceEl = $('#chord-reference', outlet)!;
       const chordNamesEl = $('#chord-names', outlet)!;
       const diagramsEl = $('#diagrams', outlet)!;
+      const alphaInstrumentSelect = $('[data-alphatex-instrument]', outlet) as HTMLSelectElement;
+      const alphaInstrumentSwitch = $('[data-alphatex-switch]', outlet) as HTMLElement;
+      const onAlphaInstrumentChange = () => {
+        selectedAlphaInstrument = alphaInstrumentSelect.value as SongInstrument;
+        $$('.alphatex-block', sheetEl).forEach((block) => {
+          (block as HTMLElement).hidden = block.getAttribute('data-alphatex-instrument') !== selectedAlphaInstrument;
+        });
+      };
+      alphaInstrumentSelect.addEventListener('change', onAlphaInstrumentChange);
+      cleanups.push(() => alphaInstrumentSelect.removeEventListener('change', onAlphaInstrumentChange));
       let hoveredChord: HTMLElement | null = null;
       let chordTooltip: HTMLDivElement | null = null;
       let tooltipVersion = 0;
@@ -573,7 +592,22 @@ export function songView(): View {
         hideChordTooltip();
         sheet?.destroy();
         const key = p.song_key ? transposeKey(p.song_key, semitones) : '';
-        sheet = mountSheet(sheetEl, p.content, p.content_format, { semitones, targetKey: key, player: true });
+        sheet = mountSheet(sheetEl, p.content, p.content_format, {
+          semitones,
+          targetKey: key,
+          player: true,
+          instrument: p.instrument,
+        });
+        const alphaBlocks = $$('.alphatex-block', sheetEl) as HTMLElement[];
+        const availableInstruments = new Set(alphaBlocks.map((block) => block.dataset.alphatexInstrument as SongInstrument));
+        if (!availableInstruments.has(selectedAlphaInstrument)) {
+          selectedAlphaInstrument = availableInstruments.has(p.instrument) ? p.instrument : alphaBlocks[0]?.dataset.alphatexInstrument as SongInstrument ?? p.instrument;
+        }
+        alphaInstrumentSwitch.hidden = availableInstruments.size < 2;
+        alphaInstrumentSelect.value = selectedAlphaInstrument;
+        alphaBlocks.forEach((block) => {
+          block.hidden = availableInstruments.size > 1 && block.dataset.alphatexInstrument !== selectedAlphaInstrument;
+        });
         chordReferenceEl.hidden = sheet.chords.length === 0;
         chordNamesEl.replaceChildren(...sheet.chords.map((name) => {
           const item = document.createElement('span');

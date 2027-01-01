@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitSegments } from '../src/render/segments';
+import { alphaTexInstrument, splitSegments } from '../src/render/segments';
 
 describe('splitSegments', () => {
   it('returns one text segment for plain ChordPro', () => {
@@ -33,5 +33,12 @@ describe('splitSegments', () => {
   it('does not end an alphaTex block on {end_of_tab}', () => {
     const segs = splitSegments('{start_of_alphatex}\n{end_of_tab}\n{end_of_alphatex}');
     expect(segs).toEqual([{ type: 'alphatex', label: '', source: '{end_of_tab}' }]);
+  });
+
+  it('identifies instrument-specific alphaTex blocks from their label, track, or tuning', () => {
+    expect(alphaTexInstrument(':4 0.1', 'Ukulele: Intro')).toBe('ukulele');
+    expect(alphaTexInstrument('\\track "Ukulele"\n:4 0.1', 'Intro')).toBe('ukulele');
+    expect(alphaTexInstrument('\\tuning (A4 E4 C4 G4)\n:4 0.1', 'Intro')).toBe('ukulele');
+    expect(alphaTexInstrument(':4 0.1', 'Intro', 'ukulele')).toBe('ukulele');
   });
 });

@@ -510,18 +510,24 @@ export async function listTags(db: D1Database): Promise<{ tag: string; count: nu
 }
 
 export async function listArtists(db: D1Database, includeDrafts = false): Promise<
-  { id: number; artist: string; image_key: string; count: number; album_count: number }[]
+  { id: number; artist: string; image_key: string; latest_song_image_key: string | null; count: number; album_count: number }[]
 > {
   const publishedFilter = includeDrafts ? '' : "AND p.status = 'published'";
   const having = includeDrafts ? '' : 'HAVING COUNT(p.id) > 0';
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.name AS artist, a.image_key, COUNT(DISTINCT p.id) AS count, COUNT(DISTINCT al.id) AS album_count FROM artists a
+      `SELECT a.id, a.name AS artist, a.image_key,
+       (SELECT COALESCE(NULLIF(song.album_art_key, ''), album.cover_art_key)
+        FROM posts song LEFT JOIN albums album ON album.id = song.album_id
+        WHERE song.artist_id = a.id AND song.status = 'published'
+          AND COALESCE(NULLIF(song.album_art_key, ''), NULLIF(album.cover_art_key, '')) IS NOT NULL
+        ORDER BY song.published_at DESC, song.id DESC LIMIT 1) AS latest_song_image_key,
+       COUNT(DISTINCT p.id) AS count, COUNT(DISTINCT al.id) AS album_count FROM artists a
        LEFT JOIN posts p ON p.artist_id = a.id ${publishedFilter}
        LEFT JOIN albums al ON al.artist_id = a.id
        GROUP BY a.id ${having} ORDER BY a.name COLLATE NOCASE`,
     )
-    .all<{ id: number; artist: string; image_key: string; count: number; album_count: number }>();
+    .all<{ id: number; artist: string; image_key: string; latest_song_image_key: string | null; count: number; album_count: number }>();
   return results;
 }
 

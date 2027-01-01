@@ -1,3 +1,5 @@
+import type { SongInstrument } from '../../shared/types';
+
 /**
  * Splits a song body into renderable segments:
  *  - text      → lyrics + chords, rendered by ChordSheetJS
@@ -11,6 +13,23 @@ export type Segment =
   | { type: 'intro'; label: string; source: string }
   | { type: 'tab'; label: string; source: string }
   | { type: 'alphatex'; label: string; source: string };
+
+export function alphaTexInstrument(
+  source: string,
+  label: string,
+  fallback: SongInstrument = 'guitar',
+): SongInstrument {
+  const namedInstrument = /^(guitar|ukulele)\s*(?::|-|\|)\s*/i.exec(label)?.[1]?.toLowerCase();
+  if (namedInstrument === 'guitar' || namedInstrument === 'ukulele') return namedInstrument;
+  if (/\\track\s+"[^"]*ukulele[^"]*"/i.test(source)) return 'ukulele';
+  const tuning = /\\tuning\s*\(([^)]*)\)/i.exec(source)?.[1];
+  if (tuning) {
+    const stringCount = tuning.trim().split(/\s+/).length;
+    if (stringCount === 4) return 'ukulele';
+    if (stringCount === 6) return 'guitar';
+  }
+  return fallback;
+}
 
 const START = /^\s*\{\s*(start_of_tab|sot|start_of_alphatex|start_of_intro|soi)\s*(?::\s*([^}]*))?\}\s*$/i;
 const END: Record<string, RegExp> = {

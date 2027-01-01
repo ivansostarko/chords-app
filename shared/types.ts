@@ -144,6 +144,7 @@ export interface ArtistSummary {
   id: number;
   artist: string;
   image_key: string;
+  latest_song_image_key: string | null;
   count: number;
   album_count: number;
 }

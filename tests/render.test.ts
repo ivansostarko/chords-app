@@ -16,6 +16,10 @@ describe('renderSheet', () => {
     expect(r.html).toContain('class="ascii-tab"');
     expect(r.html).toContain('data-alphatex-index="0"');
   });
+  it('marks alphaTex blocks with their instrument for song-page switching', () => {
+    const content = '{start_of_alphatex: Ukulele: Riff}\n:4 0.1\n{end_of_alphatex}';
+    expect(renderSheet(content, 'chordpro', 0, '').html).toContain('data-alphatex-instrument="ukulele"');
+  });
   it('renders intro blocks in the selected song format', () => {
     const r = renderSheet('{start_of_intro: Opening}\n[G]First phrase\n{end_of_intro}\n[C]Verse', 'chordpro', 0, '');
     expect(r.html).toContain('<section class="song-intro"><h2>Opening</h2>');

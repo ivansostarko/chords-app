@@ -1,4 +1,5 @@
 import type { SongInstrument } from '../../shared/types';
+import { alphaTexInstrument } from './segments';
 
 export interface TabBeat {
   duration: number;
@@ -93,30 +94,60 @@ export function extractAlphaTexLyrics(source: string): string {
   return match?.[1]?.replace(/\\(["\\])/g, '$1') ?? '';
 }
 
-export function hasTabsOnlyAlphaTex(content: string): boolean {
-  const block = /\{\s*start_of_alphatex(?:\s*:[^}]*)?\s*\}([\s\S]*?)\{\s*end_of_alphatex\s*\}/i.exec(content);
-  const staff = block?.[1]?.match(/\\staff\s*\{([^}]*)\}/i)?.[1];
+export function hasTabsOnlyAlphaTex(
+  content: string,
+  instrument?: SongInstrument,
+  fallback: SongInstrument = 'guitar',
+): boolean {
+  const blocks = /\{\s*start_of_alphatex(?:\s*:\s*([^}]*))?\s*\}([\s\S]*?)\{\s*end_of_alphatex\s*\}/gi;
+  let staff: string | undefined;
+  for (const match of content.matchAll(blocks)) {
+    if (instrument && alphaTexInstrument(match[2] ?? '', match[1] ?? '', fallback) !== instrument) continue;
+    staff = match[2]?.match(/\\staff\s*\{([^}]*)\}/i)?.[1];
+    break;
+  }
   return Boolean(staff && /\btabs\b/i.test(staff) && !/\bscore\b/i.test(staff));
 }
 
-export function setAlphaTexStaffMode(content: string, tabsOnly: boolean): string {
+export function setAlphaTexStaffMode(
+  content: string,
+  tabsOnly: boolean,
+  instrument?: SongInstrument,
+  fallback: SongInstrument = 'guitar',
+): string {
   const staff = tabsOnly ? '\\staff {tabs}' : '\\staff {score tabs}';
+  let updatedBlock = false;
   return content.replace(
-    /(\{\s*start_of_alphatex(?:\s*:[^}]*)?\s*\})([\s\S]*?)(\{\s*end_of_alphatex\s*\})/gi,
-    (_block, start: string, body: string, end: string) => {
+    /(\{\s*start_of_alphatex(?:\s*:\s*([^}]*))?\s*\})([\s\S]*?)(\{\s*end_of_alphatex\s*\})/gi,
+    (_block, start: string, label: string | undefined, body: string, end: string) => {
+      if (instrument && (updatedBlock || alphaTexInstrument(body, label ?? '', fallback) !== instrument)) return _block;
+      updatedBlock = true;
       const updated = /\\staff\s*\{[^}]*\}/i.test(body)
         ? body.replace(/\\staff\s*\{[^}]*\}/i, staff)
-        : `\n${staff}\n${body}`;
+        : `\n${staff}\n${body.replace(/^\r?\n/, '')}`;
       return `${start}${updated}${end}`;
     },
   );
 }
 
-export function upsertAlphaTexBlock(content: string, source: string, label: string): string {
-  const safeLabel = label.trim().replace(/[{}]/g, '').slice(0, 80) || 'Tab';
-  const block = `{start_of_alphatex: ${safeLabel}}\n${source}\n{end_of_alphatex}`;
-  const existing = /\{\s*start_of_alphatex(?:\s*:[^}]*)?\s*\}[\s\S]*?\{\s*end_of_alphatex\s*\}/i;
-  if (existing.test(content)) return content.replace(existing, block);
+export function upsertAlphaTexBlock(
+  content: string,
+  source: string,
+  label: string,
+  instrument?: SongInstrument,
+  fallback: SongInstrument = 'guitar',
+): string {
+  const safeLabel = label.trim().replace(/^(?:guitar|ukulele)\s*:\s*/i, '').replace(/[{}]/g, '').slice(0, 80) || 'Tab';
+  const namedLabel = instrument ? `${instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}: ${safeLabel}` : safeLabel;
+  const block = `{start_of_alphatex: ${namedLabel}}\n${source}\n{end_of_alphatex}`;
+  const existing = /\{\s*start_of_alphatex(?:\s*:\s*([^}]*))?\s*\}([\s\S]*?)\{\s*end_of_alphatex\s*\}/gi;
+  let replaced = false;
+  const updated = content.replace(existing, (current, existingLabel: string | undefined, body: string) => {
+    if (replaced || (instrument && alphaTexInstrument(body, existingLabel ?? '', fallback) !== instrument)) return current;
+    replaced = true;
+    return block;
+  });
+  if (replaced) return updated;
   return `${content.trimEnd()}${content.trim() ? '\n\n' : ''}${block}\n`;
 }
 

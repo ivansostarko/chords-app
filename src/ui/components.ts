@@ -56,10 +56,13 @@ export function setTitle(title: string, siteName: string, seo: PageSeo = {}): vo
 }
 
 export function songItem(p: PostSummary): Raw {
+  const artwork = p.album_cover_key || p.album_art_key;
   return html`
     <li class="song-item">
       <a href="/song/${p.slug}" class="song-link">
-        <span class="song-swatch" style="--c:${p.category_color ?? 'var(--accent)'}" aria-hidden="true">${p.song_key || '♪'}</span>
+        <span class="song-swatch" style="--c:${p.category_color ?? 'var(--accent)'}" aria-hidden="true">
+          ${artwork ? html`<img src="/media/${artwork}" alt="" loading="lazy" />` : p.song_key || '♪'}
+        </span>
         <span class="song-main">
           <span class="song-title">${p.title}${p.featured ? html` <span class="star" title="Featured">${icon('star', 13)}</span>` : ''}</span>
           <span class="song-artist">${p.artist || 'Unknown artist'}</span>

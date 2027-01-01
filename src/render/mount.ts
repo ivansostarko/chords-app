@@ -1,4 +1,4 @@
-import type { ContentFormat } from '../../shared/types';
+import type { ContentFormat, SongInstrument } from '../../shared/types';
 import { renderAlphaTex, type TabInstance } from './alphatab';
 import { renderSheet } from './chordsheet';
 
@@ -17,9 +17,9 @@ export function mountSheet(
   el: HTMLElement,
   content: string,
   format: ContentFormat,
-  opts: { semitones?: number; targetKey?: string; player?: boolean } = {},
+  opts: { semitones?: number; targetKey?: string; player?: boolean; instrument?: SongInstrument } = {},
 ): MountedSheet {
-  const result = renderSheet(content, format, opts.semitones ?? 0, opts.targetKey ?? '');
+  const result = renderSheet(content, format, opts.semitones ?? 0, opts.targetKey ?? '', opts.instrument);
   el.innerHTML = result.html;
   el.querySelectorAll<HTMLElement>('.chord').forEach((chord) => {
     const symbol = chord.textContent?.trim();

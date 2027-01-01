@@ -1,7 +1,7 @@
 import { ChordProParser, ChordsOverWordsParser, HtmlDivFormatter, UltimateGuitarParser } from 'chordsheetjs';
-import type { ContentFormat } from '../../shared/types';
+import type { ContentFormat, SongInstrument } from '../../shared/types';
 import { esc } from '../ui/dom';
-import { splitSegments, type Segment } from './segments';
+import { alphaTexInstrument, splitSegments, type Segment } from './segments';
 import { transposeChord } from './transpose';
 
 /** Escapes HTML-significant characters in song text before parsing (XSS protection). */
@@ -36,7 +36,13 @@ function normalizeRefrenMarkers(source: string): string {
 }
 
 /** Renders the whole song body to HTML. alphaTex blocks become placeholders hydrated by alphatab.ts. */
-export function renderSheet(content: string, format: ContentFormat, semitones: number, targetKey: string): RenderedSheet {
+export function renderSheet(
+  content: string,
+  format: ContentFormat,
+  semitones: number,
+  targetKey: string,
+  instrument: SongInstrument = 'guitar',
+): RenderedSheet {
   const segments = splitSegments(content);
   const chords: string[] = [];
   const errors: string[] = [];
@@ -48,7 +54,8 @@ export function renderSheet(content: string, format: ContentFormat, semitones: n
       return `<figure class="tab-block">${seg.label ? `<figcaption>${esc(seg.label)}</figcaption>` : ''}<pre class="ascii-tab">${esc(seg.source)}</pre></figure>`;
     }
     if (seg.type === 'alphatex') {
-      return `<figure class="tab-block alphatex-block" data-alphatex-index="${alphaIndex++}">${
+      const alphaInstrument = alphaTexInstrument(seg.source, seg.label, instrument);
+      return `<figure class="tab-block alphatex-block" data-alphatex-index="${alphaIndex++}" data-alphatex-instrument="${alphaInstrument}">${
         seg.label ? `<figcaption>${esc(seg.label)}</figcaption>` : ''
       }<div class="alphatex-toolbar"></div><div class="alphatex-target"><div class="alphatex-loading">Loading tablature…</div></div></figure>`;
     }

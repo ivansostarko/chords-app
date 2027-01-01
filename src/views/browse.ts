@@ -39,7 +39,15 @@ export function artistsView(): View {
             ${[...groups].map(
               ([letter, list]) => html`<section class="artist-group" id="letter-${letter}">
                 <h2>${letter}</h2>
-                <ul>${list.map((a) => html`<li><a href="/songs?artist=${encodeURIComponent(a.artist)}">${a.artist}</a> <span class="muted">${a.count}</span></li>`)}</ul>
+                <ul>${list.map((a) => html`<li>
+                  <a class="artist-list-link" href="/songs?artist=${encodeURIComponent(a.artist)}">
+                    ${a.latest_song_image_key
+                      ? html`<img class="artist-song-art" src="/media/${a.latest_song_image_key}" alt="" loading="lazy" />`
+                      : ''}
+                    <span>${a.artist}</span>
+                  </a>
+                  <span class="muted">${a.count}</span>
+                </li>`)}</ul>
               </section>`,
             )}
           </div>
