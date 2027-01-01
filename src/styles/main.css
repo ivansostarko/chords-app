@@ -2914,6 +2914,8 @@ a.stat:hover {
 }
 .preview-head {
   display: flex;
+  align-items: center;
+  gap: 8px;
   justify-content: space-between;
   margin-bottom: 10px;
 }
@@ -3024,6 +3026,36 @@ a.stat:hover {
   margin: 0;
   padding: 0 14px 10px;
 }
+.alpha-grid-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  padding: 4px 14px 12px;
+}
+.alpha-grid-controls .alpha-grid-label {
+  max-width: none;
+  padding: 0;
+}
+.alpha-pitch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.alpha-pitch-tools[hidden] {
+  display: none;
+}
+.alpha-pitch-tools .field {
+  width: 120px;
+  margin: 0;
+}
+.alpha-pitch-tools .field select {
+  min-height: 34px;
+}
+.alpha-pitch-tools .muted {
+  align-self: center;
+}
 .alpha-grid-label {
   max-width: 260px;
   padding-inline: 14px;
@@ -3044,7 +3076,7 @@ a.stat:hover {
 }
 .alpha-beat-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
   gap: 10px;
 }
 .alpha-beat {
@@ -3068,7 +3100,8 @@ a.stat:hover {
   white-space: nowrap;
 }
 .alpha-beat-head select {
-  width: 62px;
+  width: 112px;
+  min-width: 0;
   min-height: 30px;
   height: 30px;
   padding: 2px 5px;
@@ -3093,6 +3126,34 @@ a.stat:hover {
 .alpha-beat-strings {
   display: grid;
   gap: 2px;
+}
+.alpha-score-note {
+  margin: 6px 0;
+}
+.alpha-score-note input {
+  min-height: 34px;
+  font-family: var(--font-mono);
+}
+.alpha-beat-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 6px;
+  margin-top: 8px;
+}
+.alpha-beat-options .field {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.68rem;
+}
+.alpha-beat-options .field select {
+  min-height: 30px;
+  padding: 3px 5px;
+  font-size: 0.72rem;
+}
+.alpha-beat-options .check {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 .alpha-string {
   display: grid;

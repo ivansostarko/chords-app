@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { exporter, importer } from '@coderline/alphatab';
 import {
+  alphaTexTabEventCount,
   appendAlphaTexTrack,
   extractAlphaTexLyrics,
   hasTabsOnlyAlphaTex,
@@ -13,6 +15,7 @@ import {
   renameAlphaTexBlock,
   setAlphaTexStaffMode,
   tabGridToAlphaTex,
+  upsertAlphaTexBlockByLabel,
   upsertAlphaTexBlock,
 } from '../src/render/alphatex-editor';
 
@@ -34,12 +37,17 @@ describe('alphaTex visual editor', () => {
     expect(tabGridToAlphaTex(guitar, 'guitar', false, 100)).toContain(
       '\\tempo 100\n.\n\\track "Guitar"\n\\staff {score tabs}\n\\tuning (E4 B3 G3 D3 A2 E2)\n:4 0.1 :4 2.2',
     );
+    const guitarScore = importer.ScoreLoader.loadAlphaTex(tabGridToAlphaTex(guitar, 'guitar', false, 100));
+    const guitarProBytes = new exporter.Gp7Exporter().export(guitarScore);
+    expect(guitarProBytes).toBeInstanceOf(Uint8Array);
+    expect(guitarProBytes.byteLength).toBeGreaterThan(0);
 
     const ukulele = initialTabGrid(undefined, 'ukulele');
     ukulele[0]!.frets[0] = '3';
     expect(tabGridToAlphaTex(ukulele, 'ukulele', true, null)).toContain(
       '\\track "Ukulele"\n\\staff {tabs}\n\\tuning (A4 E4 C4 G4)\n:4 3.1',
     );
+    expect(() => importer.ScoreLoader.loadAlphaTex(tabGridToAlphaTex(ukulele, 'ukulele', true, null))).not.toThrow();
   });
 
   it('writes and reads alphaTex lyrics aligned to notes', () => {
@@ -55,9 +63,71 @@ describe('alphaTex visual editor', () => {
   it('rejects empty or invalid fret grids', () => {
     expect(() => tabGridToAlphaTex(initialTabGrid(), 'guitar', false, null)).toThrow('Enter at least one fret');
     const beats = initialTabGrid();
-    beats[0]!.frets[0] = '37';
-    expect(() => tabGridToAlphaTex(beats, 'guitar', false, null)).toThrow('Enter a fret from 0 to 36');
+    beats[0]!.frets[0] = '3';
+    const invalidFret = initialTabGrid();
+    invalidFret[0]!.frets[0] = '37';
+    expect(() => tabGridToAlphaTex(invalidFret, 'guitar', false, null)).toThrow('Enter a fret from 0 to 36');
     expect(() => tabGridToAlphaTex(initialTabGrid(), 'guitar', false, 401)).toThrow('Tempo must be a whole number');
+    expect(() => tabGridToAlphaTex(beats, 'guitar', false, null, '', {
+      mode: 'fretboard',
+      tuning: '',
+    })).toThrow('6 tuning notes');
+    expect(() => tabGridToAlphaTex(beats, 'guitar', false, null, '', {
+      mode: 'fretboard',
+      timeSignature: '4/3',
+    })).toThrow('valid time signature');
+  });
+
+  it('serializes pitched notes, rests, common note effects, ties, and meter-aware bars', () => {
+    const beats = initialTabGrid();
+    beats[0]!.pitch = 'C4 E4 G4';
+    beats[0]!.effect = 'hammer';
+    beats[1]!.pitch = 'D4';
+    beats[1]!.tie = true;
+    beats[2]!.rest = true;
+    beats[3]!.pitch = 'F#3';
+    beats[3]!.effect = 'bend';
+    const alphaTex = tabGridToAlphaTex(beats.slice(0, 4), 'guitar', false, 100, '', {
+      mode: 'pitched',
+      trackName: 'Lead Piano',
+      timeSignature: '3/4',
+    });
+
+    expect(alphaTex).toContain('\\tempo 100\n\\ts (3 4)\n.\n\\track "Lead Piano"');
+    expect(alphaTex).toContain('\\staff {score}');
+    expect(alphaTex).toContain(':4 (C4{h} E4{h} G4{h}) :4 D4{t} :4 r | :4 F#3{b (0 4)}');
+    expect(() => importer.ScoreLoader.loadAlphaTex(alphaTex)).not.toThrow();
+  });
+
+  it('creates a percussion track and keeps its notes outside track metadata', () => {
+    const beats = initialTabGrid();
+    beats[0]!.articulation = 'KickHit';
+    beats[1]!.articulation = 'SnareHit';
+    const alphaTex = tabGridToAlphaTex(beats.slice(0, 2), 'guitar', false, null, '', {
+      mode: 'percussion',
+      trackName: 'Drums',
+    });
+    const track = parseAlphaTexTracks(alphaTex)[0]!;
+
+    expect(alphaTex).toContain('\\track ("Drums" "Drums") { instrument percussion }');
+    expect(alphaTex).toContain('\\articulation defaults\n:4 KickHit :4 SnareHit');
+    expect(alphaTex.slice(track.bodyStart, track.bodyEnd)).toContain('\\staff {score}');
+    expect(() => importer.ScoreLoader.loadAlphaTex(alphaTex)).not.toThrow();
+  });
+
+  it('counts visual tablature events and updates a score block by its label', () => {
+    expect(alphaTexTabEventCount(':4 0.1 (2.2 3.3) r |')).toBe(3);
+    const effectedTab = ':4 3.3{b (0 4)} 4.3{t} r |';
+    expect(alphaTexTabEventCount(effectedTab)).toBe(3);
+    expect(parseAlphaTexTab(effectedTab, 6).slice(0, 3)).toEqual([
+      { duration: 4, frets: ['', '', '3', '', '', ''] },
+      { duration: 4, frets: ['', '', '4', '', '', ''] },
+      { duration: 4, frets: ['', '', '', '', '', ''] },
+    ]);
+    const original = '{start_of_alphatex: Lead}\nold\n{end_of_alphatex}\n{start_of_alphatex: Drums}\nkit\n{end_of_alphatex}';
+    const updated = upsertAlphaTexBlockByLabel(original, 'new lead', 'Lead');
+    expect(updated).toContain('{start_of_alphatex: Lead}\nnew lead\n{end_of_alphatex}');
+    expect(updated).toContain('{start_of_alphatex: Drums}\nkit\n{end_of_alphatex}');
   });
 
   it('updates alphaTex blocks to tablature-only mode without changing surrounding lyrics', () => {

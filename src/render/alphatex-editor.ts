@@ -4,6 +4,11 @@ import { alphaTexInstrument, alphaTexLabelInstrument, alphaTexTrackCount } from 
 export interface TabBeat {
   duration: number;
   frets: string[];
+  pitch?: string;
+  articulation?: string;
+  rest?: boolean;
+  effect?: string;
+  tie?: boolean;
 }
 
 export interface AlphaTexTrack {
@@ -17,9 +22,25 @@ export interface AlphaTexTrack {
   bodyEnd: number;
 }
 
-export const MAX_TAB_BEATS = 16;
+export const MAX_TAB_BEATS = 64;
 const DEFAULT_BEATS = 8;
-const DURATIONS = [1, 2, 4, 8, 16, 32];
+const DURATIONS = [-4, -2, 1, 2, 4, 8, 16, 32, 64, 128, 256];
+const NOTE_EFFECTS: Record<string, string> = {
+  hammer: 'h',
+  pull: 'p',
+  bend: 'b (0 4)',
+  vibrato: 'v',
+  slide: 'sl',
+  shift: 'ss',
+  slideIn: 'sib',
+  slideOut: 'sod',
+  palmMute: 'pm',
+  staccato: 'st',
+  ghost: 'g',
+  accent: 'ac',
+  tenuto: 'ten',
+  letRing: 'lr',
+};
 const TRACK_DIRECTIVE = /\\track\b\s*(\(\s*)?("(?:\\.|[^"\\])*")/gi;
 
 function trackDeclarations(source: string): RegExpExecArray[] {
@@ -92,10 +113,12 @@ function alphaTexTrackRanges(source: string): AlphaTexTrack[] {
     while (/\s/.test(source[cursor] ?? '')) cursor++;
     const nextStart = declarations[index + 1]?.index ?? source.length;
     const openingBrace = source[cursor] === '{' ? cursor : -1;
-    const bodyStart = openingBrace >= 0 ? openingBrace + 1 : cursor;
     const braceEnd = openingBrace >= 0 ? matchingBrace(source, openingBrace) : null;
-    const end = braceEnd === null ? nextStart : Math.min(braceEnd, nextStart);
-    const bodyEnd = braceEnd === null || end < braceEnd ? end : braceEnd - 1;
+    const braceBody = braceEnd === null ? '' : source.slice(openingBrace + 1, braceEnd - 1);
+    const hasInlineBody = Boolean(braceEnd && /\\(?:staff|voice)\b|:\s*[-\d]+|\d+\.\d+|[A-G](?:##|bb|#|b|x)?-?\d+/i.test(braceBody));
+    const bodyStart = hasInlineBody ? openingBrace + 1 : braceEnd ?? cursor;
+    const end = hasInlineBody && braceEnd ? Math.min(braceEnd, nextStart) : nextStart;
+    const bodyEnd = hasInlineBody && braceEnd && end === braceEnd ? braceEnd - 1 : end;
     const name = quotedName.slice(1, -1).replace(/\\(["\\])/g, '$1');
     return { index, name, start, end, nameStart, nameEnd, bodyStart, bodyEnd };
   });
@@ -161,10 +184,19 @@ export function tabStringNames(instrument: SongInstrument): string[] {
   return instrument === 'ukulele' ? ['A', 'E', 'C', 'G'] : ['e', 'B', 'G', 'D', 'A', 'E'];
 }
 
+function tabEventTokens(source: string): string[] {
+  const cleaned = source
+    .replace(/"(?:\\.|[^"\\])*"/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/[^\n]*/g, ' ')
+    .replace(/\{([^{}]*)\}/g, (_property, body: string) => /\d+\.\d+|\br\b|:\s*[-\d]+/.test(body) ? body : ' ');
+  return cleaned.match(/:(-?\d+)|\(([^)]*)\)|(\d+\.\d+)|\br\b|\|/g) ?? [];
+}
+
 export function parseAlphaTexTab(source: string, stringCount: number): TabBeat[] {
   const beats: TabBeat[] = [];
   let duration = 4;
-  const tokens = source.match(/:(\d+)|\(([^)]*)\)|(\d+\.\d+)|\br\b|\|/g) ?? [];
+  const tokens = tabEventTokens(source);
   for (const token of tokens) {
     if (token.startsWith(':')) {
       const parsed = Number(token.slice(1));
@@ -175,6 +207,7 @@ export function parseAlphaTexTab(source: string, stringCount: number): TabBeat[]
 
     const frets = Array.from({ length: stringCount }, () => '');
     const notes = token.startsWith('(') ? token.slice(1, -1).match(/\d+\.\d+/g) ?? [] : token === 'r' ? [] : [token];
+    if (token !== 'r' && !notes.length) continue;
     for (const note of notes) {
       const [fret, string] = note.split('.').map(Number);
       if (Number.isInteger(fret) && Number.isInteger(string) && string >= 1 && string <= stringCount) {
@@ -188,49 +221,123 @@ export function parseAlphaTexTab(source: string, stringCount: number): TabBeat[]
   return beats;
 }
 
+export function alphaTexTabEventCount(source: string): number {
+  return tabEventTokens(source).filter((token) => token === 'r'
+    || token.startsWith('(') && /\d+\.\d+/.test(token)
+    || /^\d+\.\d+$/.test(token)).length;
+}
+
 export function tabGridToAlphaTex(
   beats: TabBeat[],
   instrument: SongInstrument,
   tabsOnly: boolean,
   tempo: number | null,
   lyrics = '',
+  options: {
+    mode?: 'fretboard' | 'pitched' | 'percussion';
+    trackName?: string;
+    staffMode?: 'score' | 'tabs' | 'score-tabs';
+    timeSignature?: string;
+    tuning?: string;
+    bodyOnly?: boolean;
+  } = {},
 ): string {
+  const mode = options.mode ?? 'fretboard';
   const stringCount = tabStringNames(instrument).length;
+  const timeSignature = options.timeSignature?.trim();
   if (tempo !== null && (!Number.isInteger(tempo) || tempo < 20 || tempo > 400)) {
     throw new Error('Tempo must be a whole number between 20 and 400 BPM.');
   }
-  let lastNote = -1;
+  if (timeSignature && !/^(?:[1-9]|1[0-6])\/(?:1|2|4|8|16|32)$/.test(timeSignature)) {
+    throw new Error('Choose a valid time signature.');
+  }
+  if (beats.length === 0) throw new Error('Add at least one beat before creating the score.');
+  let lastEvent = -1;
   for (let index = beats.length - 1; index >= 0; index--) {
-    if (beats[index]!.frets.some((fret) => fret !== '')) {
-      lastNote = index;
+    const beat = beats[index]!;
+    const hasNote = mode === 'fretboard'
+      ? beat.frets.some((fret) => fret !== '')
+      : mode === 'pitched' ? Boolean(beat.pitch?.trim()) : Boolean(beat.articulation?.trim());
+    if (beat.rest || hasNote) {
+      lastEvent = index;
       break;
     }
   }
-  if (lastNote < 0) throw new Error('Enter at least one fret before converting the tablature.');
-
-  const tokens = beats.slice(0, lastNote + 1).map((beat, index) => {
+  if (lastEvent < 0) {
+    throw new Error(options.mode
+      ? 'Enter a note or mark a rest before creating the score.'
+      : 'Enter at least one fret before converting the tablature.');
+  }
+  const scoreBeats = beats.slice(0, lastEvent + 1);
+  const [meterNumerator, meterDenominator] = (timeSignature ?? '4/4').split('/').map(Number);
+  const measureLength = meterNumerator! * 4 / meterDenominator!;
+  let measurePosition = 0;
+  const tokens = scoreBeats.map((beat, index) => {
     if (!DURATIONS.includes(beat.duration)) throw new Error(`Unsupported duration at beat ${index + 1}.`);
-    if (beat.frets.length !== stringCount) throw new Error('The tablature grid does not match the selected instrument.');
-    const notes = beat.frets.flatMap((fret, stringIndex) => {
-      if (fret === '') return [];
-      if (!/^(?:0|[1-9]\d?)$/.test(fret) || Number(fret) > 36) {
-        throw new Error(`Enter a fret from 0 to 36 at beat ${index + 1}.`);
+    const effect = beat.effect ? NOTE_EFFECTS[beat.effect] : undefined;
+    if (beat.effect && !effect) throw new Error(`Unsupported note effect at beat ${index + 1}.`);
+    const tie = beat.tie ? 't' : '';
+    const annotations = [effect, tie].filter(Boolean).join(' ');
+    let notes: string[];
+    if (beat.rest) {
+      notes = [];
+    } else if (mode === 'fretboard') {
+      if (beat.frets.length !== stringCount) throw new Error('The tablature grid does not match the selected instrument.');
+      notes = beat.frets.flatMap((fret, stringIndex) => {
+        if (fret === '') return [];
+        if (!/^(?:0|[1-9]\d?)$/.test(fret) || Number(fret) > 36) {
+          throw new Error(`Enter a fret from 0 to 36 at beat ${index + 1}.`);
+        }
+        return [`${fret}.${stringIndex + 1}`];
+      });
+    } else if (mode === 'pitched') {
+      const pitches = beat.pitch?.trim().split(/\s+/).filter(Boolean) ?? [];
+      if (pitches.some((pitch) => !/^[A-G](?:##|bb|#|b|x)?-?\d+$/.test(pitch))) {
+        throw new Error(`Enter notes like C4 or F#3 at beat ${index + 1}.`);
       }
-      return [`${fret}.${stringIndex + 1}`];
-    });
-    const event = notes.length > 1 ? `(${notes.join(' ')})` : notes[0] ?? 'r';
-    const bar = (index + 1) % 4 === 0 && index < lastNote ? ' |' : '';
+      notes = pitches;
+    } else {
+      const articulations = beat.articulation?.trim().split(/\s+/).filter(Boolean) ?? [];
+      if (articulations.some((articulation) => !/^(?:[A-Za-z][A-Za-z0-9]*|\d{1,3})$/.test(articulation))) {
+        throw new Error(`Use drum articulation names or numeric values at beat ${index + 1}.`);
+      }
+      notes = articulations;
+    }
+    const decoratedNotes = notes.map((note) => annotations ? `${note}{${annotations}}` : note);
+    const event = decoratedNotes.length > 1 ? `(${decoratedNotes.join(' ')})` : decoratedNotes[0] ?? 'r';
+    const quarterUnits = beat.duration === -4 ? 16 : beat.duration === -2 ? 8 : 4 / beat.duration;
+    const bar = index < scoreBeats.length - 1 && measurePosition + quarterUnits >= measureLength - 1e-8
+      ? ' |'
+      : '';
+    measurePosition = bar ? (measurePosition + quarterUnits) % measureLength : measurePosition + quarterUnits;
     return `:${beat.duration} ${event}${bar}`;
   });
-  const tuning = instrument === 'ukulele' ? 'A4 E4 C4 G4' : 'E4 B3 G3 D3 A2 E2';
-  const score = tabsOnly ? 'tabs' : 'score tabs';
+  const tuning = options.tuning === undefined
+    ? (instrument === 'ukulele' ? 'A4 E4 C4 G4' : 'E4 B3 G3 D3 A2 E2')
+    : options.tuning.trim();
+  const tuningNotes = tuning.split(/\s+/);
+  if (mode === 'fretboard' && (tuningNotes.length !== stringCount
+    || tuningNotes.some((note) => !/^[A-G](?:##|bb|#|b|x)?-?\d+$/.test(note)))) {
+    throw new Error(`Enter ${stringCount} tuning notes from highest string to lowest string.`);
+  }
+  const staffMode = options.staffMode ?? (tabsOnly ? 'tabs' : 'score-tabs');
+  const staff = mode === 'percussion' || mode === 'pitched'
+    ? 'score'
+    : staffMode === 'tabs' ? 'tabs' : staffMode === 'score' ? 'score' : 'score tabs';
+  const rawName = options.trackName?.trim().replace(/[{}\r\n]/g, ' ').slice(0, 80)
+    || (mode === 'pitched' ? 'Pitched Track' : mode === 'percussion' ? 'Drums' : instrument === 'ukulele' ? 'Ukulele' : 'Guitar');
+  const trackName = rawName.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const track = mode === 'percussion'
+    ? `\\track ("${trackName}" "Drums") { instrument percussion }`
+    : `\\track "${trackName}"`;
   const lyricText = lyrics.trim().replace(/\s+/g, ' ');
   return [
-    ...(tempo ? [`\\tempo ${tempo}`] : []),
-    '.',
-    `\\track "${instrument === 'ukulele' ? 'Ukulele' : 'Guitar'}"`,
-    `\\staff {${score}}`,
-    `\\tuning (${tuning})`,
+    ...(!options.bodyOnly && tempo ? [`\\tempo ${tempo}`] : []),
+    ...(!options.bodyOnly && timeSignature ? [`\\ts (${meterNumerator} ${meterDenominator})`] : []),
+    ...(!options.bodyOnly ? ['.'] : []),
+    ...(!options.bodyOnly ? [track] : []),
+    ...(mode === 'fretboard' ? [`\\staff {${staff}}`, `\\tuning (${tuning})`] : ['\\staff {score}']),
+    ...(mode === 'percussion' ? ['\\articulation defaults'] : []),
     ...(lyricText ? [`\\lyrics "${lyricText.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`] : []),
     tokens.join(' '),
   ].join('\n');
@@ -339,6 +446,17 @@ export function upsertAlphaTexBlock(
     : candidates[0];
   if (selected?.index !== undefined) {
     return `${content.slice(0, selected.index)}${block}${content.slice(selected.index + selected[0].length)}`;
+  }
+  return `${content.trimEnd()}${content.trim() ? '\n\n' : ''}${block}\n`;
+}
+
+export function upsertAlphaTexBlockByLabel(content: string, source: string, label: string): string {
+  const safeLabel = label.trim().replace(/[{}]/g, '').slice(0, 80) || 'Score';
+  const block = `{start_of_alphatex: ${safeLabel}}\n${source}\n{end_of_alphatex}`;
+  const expression = /\{\s*start_of_alphatex(?:\s*:\s*([^}]*))?\s*\}[\s\S]*?\{\s*end_of_alphatex\s*\}/gi;
+  const match = [...content.matchAll(expression)].find((entry) => (entry[1] ?? '').trim() === safeLabel);
+  if (match?.index !== undefined) {
+    return `${content.slice(0, match.index)}${block}${content.slice(match.index + match[0].length)}`;
   }
   return `${content.trimEnd()}${content.trim() ? '\n\n' : ''}${block}\n`;
 }

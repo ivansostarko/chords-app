@@ -68,6 +68,35 @@ export async function importGuitarPro(file: File): Promise<string> {
   }
 }
 
+export async function exportGuitarPro(source: string): Promise<Uint8Array> {
+  const at = await loadAlphaTab();
+  const target = document.createElement('div');
+  const api = new at.AlphaTabApi(target, {
+    core: { fontDirectory: `${BASE}font/`, engine: 'svg' },
+    player: { enablePlayer: false },
+  } as unknown as AlphaTabNs.Settings);
+  let timeout = 0;
+  try {
+    return await new Promise<Uint8Array>((resolve, reject) => {
+      timeout = window.setTimeout(() => reject(new Error('Guitar Pro export timed out')), 30_000);
+      api.error.on((error: Error) => {
+        reject(new Error(`Could not export Guitar Pro file: ${error.message}`));
+      });
+      api.scoreLoaded.on((score) => {
+        try {
+          resolve(new at.exporter.Gp7Exporter().export(score));
+        } catch (error) {
+          reject(error);
+        }
+      });
+      api.tex(source);
+    });
+  } finally {
+    window.clearTimeout(timeout);
+    api.destroy();
+  }
+}
+
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
